@@ -1,0 +1,283 @@
+import { ArrowRight } from "lucide-react";
+import { lazy, Suspense, type ReactNode } from "react";
+import { BrisPulseLink } from "../components/BrisPulseLink.tsx";
+import { DataTag, EaseLabel, type DataKind } from "../components/Labels.tsx";
+import type { Pin } from "../components/TripMap.tsx";
+import { TripPage } from "../components/TripPage.tsx";
+import { useComparison, type Comparison } from "../data/useComparison.ts";
+import { liveSteps } from "../domain/brispulse.ts";
+import { centreOf, badges, headline, parkMinutes, rideMinutes, type Total } from "../domain/options.ts";
+import type { Journey } from "../domain/journey.ts";
+import type { Theme } from "../lib/theme.ts";
+import { sayMinutes, sayMoney } from "../lib/time.ts";
+import { tripLink, type Option, type TripFrom } from "../lib/trip.ts";
+import { NO_PARKING, NO_TIMES, NO_TIMETABLE, hasPassed, leavesSoon, sayCapacity, sayLeave, sayRoute } from "../lib/words.ts";
+
+const TripMap = lazy(() => import("../components/TripMap.tsx"));
+
+const OPTION_NAMES: Record<Option, string> = { park: "Park nearby", ride: "Park & ride", transit: "Transit all the way" };
+
+const DETAILS: Record<Option, string> = { park: "Parking details", ride: "Park & ride details", transit: "Transit details" };
+
+/** Always these five, in this order, so the cards can be read across. */
+interface Facts {
+  how: string;
+  time: ReactNode;
+  cost: ReactNode;
+  walking: ReactNode;
+  parking: ReactNode;
+  data: DataKind;
+}
+type Card = { state: "loading" } | { state: "none"; why: string } | { state: "facts"; facts: Facts };
+
+const Sub = ({ children }: { children: ReactNode }) => <span className="small secondary sub">{children}</span>;
+
+const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
+const returnFare = (oneWay: number | null) => (oneWay === null ? null : oneWay * 2);
+
+function Fare({ oneWay }: { oneWay: number | null }) {
+  if (oneWay === null) return <>Fare not included</>;
+  if (oneWay === 0) return <>Free</>;
+  return (
+    <>
+      {sayMoney(oneWay * 2)}
+      <Sub>Fares there and back</Sub>
+    </>
+  );
+}
+
+function parkCard(trip: TripFrom, { park, drives }: Comparison): Card {
+  if (park.status === "loading") return { state: "loading" };
+  if (park.status !== "ready") return { state: "none", why: "Parking data could not be loaded. Check your connection." };
+  const target = typeof park.value === "object" ? park.value : null;
+  const drive = drives.status === "ready" ? (target ? drives.value.target : drives.value.whole) : null;
+  const noDrive = drives.status === "loading" ? "Working it out…" : drives.status === "ready" ? "No road found" : NO_TIMES;
+  if (!target) {
+    return {
+      state: "facts",
+      facts: {
+        how: NO_PARKING[park.value as keyof typeof NO_PARKING],
+        time: drive === null ? noDrive : <>{sayMinutes(drive)} drive<Sub>Parking and walking not included</Sub></>,
+        cost: "Unknown",
+        walking: "Unknown",
+        parking: "Unknown",
+        data: "No data",
+      },
+    };
+  }
+  return {
+    state: "facts",
+    facts: {
+      how: `${target.name} (${target.detail.toLowerCase()})`,
+      time:
+        drive === null ? noDrive : (
+          <>
+            {sayMinutes(parkMinutes(target, drive))}
+            <Sub>{sayLeave(trip, trip.arrive - parkMinutes(target, drive))}</Sub>
+          </>
+        ),
+      cost: (
+        <>
+          {target.dollars === 0 ? "Free" : `${target.prices.length ? "From" : "About"} ${sayMoney(target.dollars)}`}
+          <Sub>
+            {target.kind === "Forecast"
+              ? `${sayMinutes(target.parked.minutes)} parked. Confirm at the meter`
+              : target.prices.map((price) => `${price.who} ${sayMoney(price.dollars)}`).join(", ") || "Parking"}
+          </Sub>
+        </>
+      ),
+      walking: target.walkVaries ? <>Allow {target.walk} min<Sub>Depends on the zone</Sub></> : target.walk === 0 ? "None" : `About ${target.walk} min`,
+      parking: target.ease ? <EaseLabel ease={target.ease} /> : <>Unknown<Sub>No forecast for this site</Sub></>,
+      data: target.kind,
+    },
+  };
+}
+
+function rideCard(trip: TripFrom, { drives, rides }: Comparison): Card {
+  if (rides.status === "loading") return { state: "loading" };
+  if (rides.status !== "ready") return { state: "none", why: rides.status === "no-timetable" ? NO_TIMETABLE : NO_TIMES };
+  const ride = rides.value[0];
+  if (!ride) {
+    const sites = drives.status === "ready" ? drives.value.sites : [];
+    return {
+      state: "none",
+      why:
+        sites.length === 0
+          ? "No park & ride site in the first half of your drive. After that, it saves little over driving all the way."
+          : `No service from ${sites.map((site) => site.lot.name).join(" or ")} arrives in time.`,
+    };
+  }
+  return {
+    state: "facts",
+    facts: {
+      how: `Drive ${sayMinutes(ride.drive)} to ${ride.lot.name}, then ${lowerFirst(sayRoute(ride.journey))}`,
+      time: <>{sayMinutes(rideMinutes(ride))}<Sub>{sayLeave(trip, ride.leave)}</Sub></>,
+      cost: <Fare oneWay={ride.journey.fare} />,
+      walking: `About ${ride.journey.walk} min`,
+      parking: <>No live count<Sub>{sayCapacity(ride.lot)}</Sub></>,
+      data: "Location only",
+    },
+  };
+}
+
+function transitCard(trip: TripFrom, { transit }: Comparison): Card {
+  if (transit.status === "loading") return { state: "loading" };
+  if (transit.status !== "ready") return { state: "none", why: transit.status === "no-timetable" ? NO_TIMETABLE : NO_TIMES };
+  const journey = transit.value;
+  if (!journey) return { state: "none", why: "No service we found arrives in time." };
+  return {
+    state: "facts",
+    facts: {
+      how: sayRoute(journey),
+      time: <>{sayMinutes(journey.end - journey.start)}<Sub>{sayLeave(trip, journey.start)}</Sub></>,
+      cost: <Fare oneWay={journey.fare} />,
+      walking: `About ${journey.walk} min`,
+      parking: "Not needed",
+      data: "Timetable",
+    },
+  };
+}
+
+/** Only options with a real time are compared. */
+function totalsOf({ park, drives, rides, transit }: Comparison): Total[] {
+  const totals: Total[] = [];
+  if (park.status === "ready" && typeof park.value === "object" && drives.status === "ready" && drives.value.target !== null) {
+    totals.push({ kind: "park", minutes: parkMinutes(park.value, drives.value.target), dollars: park.value.dollars, orMore: park.value.prices.length > 0 });
+  }
+  const ride = rides.status === "ready" ? rides.value[0] : null;
+  if (ride) totals.push({ kind: "ride", minutes: rideMinutes(ride), dollars: returnFare(ride.journey.fare) });
+  const journey = transit.status === "ready" ? transit.value : null;
+  if (journey) totals.push({ kind: "transit", minutes: journey.end - journey.start, dollars: returnFare(journey.fare) });
+  return totals;
+}
+
+export function Compare({ trip, theme }: { trip: TripFrom; theme: Theme }) {
+  return (
+    <TripPage trip={trip} title={`Getting to ${trip.name}`}>
+      <Options trip={trip} theme={theme} />
+    </TripPage>
+  );
+}
+
+function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
+  const comparison = useComparison(trip);
+  const { park, drives, rides, transit, retry } = comparison;
+  const all = [park, drives, rides, transit];
+  // The verdict waits for every answer, so it never changes its mind while someone reads it.
+  const settled = all.every((load) => load.status !== "loading");
+  const failed = all.some((load) => load.status === "failed");
+  const totals = settled ? totalsOf(comparison) : [];
+  // A trip with no service or no site is not an option at all. One we know too little about still is.
+  const complete = totals.some((total) => total.kind === "park") && rides.status === "ready" && transit.status === "ready";
+  const tags = badges(totals, complete);
+  const cards: Record<Option, Card> = { park: parkCard(trip, comparison), ride: rideCard(trip, comparison), transit: transitCard(trip, comparison) };
+
+  const ride = rides.status === "ready" ? rides.value[0] : null;
+  const target = park.status === "ready" && typeof park.value === "object" ? park.value : null;
+  const parkTime = totals.find((total) => total.kind === "park")?.minutes;
+  const live: Partial<Record<Option, ReactNode>> = {
+    ...(ride && { ride: liveLink(trip, ride.journey, ride.leave) }),
+    ...(transit.status === "ready" && transit.value && { transit: liveLink(trip, transit.value, transit.value.start) }),
+  };
+  const leaves = [
+    ...(parkTime === undefined ? [] : [trip.arrive - parkTime]),
+    ...(ride ? [ride.leave] : []),
+    ...(transit.status === "ready" && transit.value ? [transit.value.start] : []),
+  ];
+  const late = settled && leaves.some((leave) => hasPassed(trip, leave));
+  const pins: Pin[] = [
+    ...(target ? [{ label: `Park nearby: ${target.name}`, text: "P", point: target.point, card: "option-park" }] : []),
+    ...(ride ? [{ label: `Park & ride: ${ride.lot.name}`, text: "R", point: centreOf(ride.lot), card: "option-ride" }] : []),
+  ];
+
+  return (
+    <>
+      <p role="status" className="headline">
+        {settled ? (headline(totals, complete) ?? "There is not enough information to compare these options.") : "Comparing your options…"}
+      </p>
+      {late && <p className="notice">Some options needed an earlier start. Use Change trip to choose a later arrival time.</p>}
+      {settled && failed && (
+        <button type="button" className="secondary-button" onClick={retry}>
+          Try again
+        </button>
+      )}
+      <div className="compare">
+        {(["park", "ride", "transit"] as const).map((option) => (
+          <OptionCard key={option} option={option} card={cards[option]} tags={tags[option]} link={tripLink(trip, option)} live={live[option]} />
+        ))}
+      </div>
+      <p className="small secondary measure">
+        <strong>Check before you drive. Always follow the street signs.</strong> Drive times don&rsquo;t include traffic, and allow 5
+        minutes to park. Parking prices and limits cover your stay plus the walk there and back. Fuel and tolls are not included. Public transport times come from the timetable. BrisPulse, our
+        companion site, shows where services are right now, and may take a minute to wake up.
+      </p>
+      <Suspense fallback={<div className="map" />}>
+        <TripMap to={trip.to} name={trip.name} from={trip.from} pins={pins} theme={theme} />
+      </Suspense>
+    </>
+  );
+}
+
+/** To the first service of the trip. The details page links to the rest. */
+function liveLink(trip: TripFrom, journey: Journey, leave: number): ReactNode {
+  const [first] = liveSteps(journey);
+  if (!first) return null;
+  const soon = leavesSoon(trip, leave);
+  return <BrisPulseLink step={first} soon={soon} className={soon ? "secondary-button" : "out"} />;
+}
+
+interface CardProps {
+  option: Option;
+  card: Card;
+  tags: string[];
+  link: string;
+  live: ReactNode;
+}
+
+function OptionCard({ option, card, tags, link, live }: CardProps) {
+  const name = OPTION_NAMES[option];
+  return (
+    <section className="card option" id={`option-${option}`} tabIndex={-1} aria-labelledby={`${option}-name`} aria-busy={card.state === "loading"}>
+      <div className="option-head">
+        <h2 id={`${option}-name`}>{name}</h2>
+        {tags.map((tag) => (
+          <span key={tag} className="badge">
+            {tag}
+          </span>
+        ))}
+      </div>
+      {card.state === "facts" ? (
+        <>
+          <p>{card.facts.how}</p>
+          <dl>
+            <Row name="Total time">{card.facts.time}</Row>
+            <Row name="Cost">{card.facts.cost}</Row>
+            <Row name="Walking">{card.facts.walking}</Row>
+            <Row name="Parking">{card.facts.parking}</Row>
+            <Row name="Data">
+              <DataTag kind={card.facts.data} />
+            </Row>
+          </dl>
+        </>
+      ) : (
+        <p className="option-message">{card.state === "loading" ? "Working it out…" : card.why}</p>
+      )}
+      {(option === "park" || card.state === "facts") && (
+        <div className="option-links">
+          <a className="out" href={link}>
+            {DETAILS[option]}
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
+          {live}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const Row = ({ name, children }: { name: string; children: ReactNode }) => (
+  <div>
+    <dt>{name}</dt>
+    <dd>{children}</dd>
+  </div>
+);

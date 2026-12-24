@@ -1,0 +1,73 @@
+import type { Point } from "../domain/geo.ts";
+import { readJourney, type ApiItinerary, type Journey } from "../domain/journey.ts";
+import { toClock } from "../lib/time.ts";
+
+/**
+ * Trip times from Transitous, a free service run by volunteers. Its rules are to stay light:
+ * a comparison makes four requests, each answer is kept, and a refusal is retried only once.
+ * https://transitous.org/api/
+ */
+const API = "https://api.transitous.org/api";
+
+/** The date is outside the timetables the trip planner has loaded. */
+export class NoTimetable extends Error {}
+
+const answers = new Map<string, Promise<unknown>>();
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function request(url: string, retry = true): Promise<unknown> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  if (response.status === 429 && retry) {
+    await wait(3_000);
+    return request(url, false);
+  }
+  if (response.status === 400 && (await response.clone().text()).includes("timetable window")) throw new NoTimetable();
+  if (!response.ok) throw new Error(`Trip planner: HTTP ${response.status}`);
+  return response.json();
+}
+
+function ask<T>(path: string, params: Record<string, string>): Promise<T> {
+  const url = `${API}/${path}?${new URLSearchParams(params)}`;
+  let answer = answers.get(url);
+  if (!answer) {
+    answer = request(url);
+    answers.set(url, answer);
+    answer.catch(() => answers.delete(url));
+  }
+  return answer as Promise<T>;
+}
+
+/** Minutes to drive from one place to each of the others, without traffic. Null means no road was found. */
+export async function driveMinutes(from: Point, to: readonly Point[]): Promise<(number | null)[]> {
+  const rows = await ask<{ duration?: number }[]>("v1/one-to-many", {
+    one: from.join(";"),
+    many: to.map((point) => point.join(";")).join(","),
+    mode: "CAR",
+    max: "10800",
+    maxMatchingDistance: "250",
+    arriveBy: "false",
+  });
+  return to.map((_, i) => (rows[i]?.duration === undefined ? null : Math.max(1, Math.round(rows[i].duration / 60))));
+}
+
+/** Trips that arrive by the given time, including walking all the way if that is reasonable. */
+export async function planJourneys(
+  from: { name: string; point: Point },
+  to: { name: string; point: Point },
+  date: string,
+  arrive: number,
+): Promise<Journey[]> {
+  const answer = await ask<{ itineraries: ApiItinerary[]; direct: ApiItinerary[] }>("v6/plan", {
+    fromPlace: from.point.join(","),
+    toPlace: to.point.join(","),
+    time: new Date(`${date}T${toClock(arrive)}:00+10:00`).toISOString(),
+    arriveBy: "true",
+    directModes: "WALK",
+    numItineraries: "3",
+    // Leaves out the map lines and turn-by-turn directions, which are 95% of the answer.
+    detailedLegs: "false",
+    maxPreTransitTime: "1200",
+    maxPostTransitTime: "1200",
+  });
+  return [...answer.direct, ...answer.itineraries].map((itinerary) => readJourney(itinerary, date, from.name, to.name));
+}

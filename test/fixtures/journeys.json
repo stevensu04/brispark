@@ -1,0 +1,250 @@
+{
+ "_": "From Transitous, 24 December 2026. Timetable: Translink GTFS, CC BY 4.0",
+ "petrie": [
+  {
+   "startTime": "2027-01-12T22:04:00Z",
+   "endTime": "2027-01-12T23:04:00Z",
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 660,
+     "startTime": "2027-01-12T22:04:00Z",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Petrie station"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 1740,
+     "startTime": "2027-01-12T22:15:00Z",
+     "headsign": "Roma Street station",
+     "routeShortName": "GYBR",
+     "routeId": "au-qld-Translink-SEQ_GYBR-5",
+     "from": {
+      "name": "Petrie station"
+     },
+     "to": {
+      "name": "Central station"
+     }
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2027-01-12T22:44:00Z",
+     "from": {
+      "name": "Central station"
+     },
+     "to": {
+      "name": "Central station"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 480,
+     "startTime": "2027-01-12T22:49:00Z",
+     "headsign": "Boggo Road station",
+     "routeShortName": "FGBR",
+     "routeId": "au-qld-Translink-SEQ_FGBR-5",
+     "from": {
+      "name": "Central station"
+     },
+     "to": {
+      "name": "South Brisbane station"
+     }
+    },
+    {
+     "mode": "WALK",
+     "duration": 420,
+     "startTime": "2027-01-12T22:57:00Z",
+     "from": {
+      "name": "South Brisbane station"
+     },
+     "to": {
+      "name": "END"
+     }
+    }
+   ]
+  },
+  {
+   "startTime": "2027-01-12T22:15:00Z",
+   "endTime": "2027-01-12T23:14:00Z",
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 660,
+     "startTime": "2027-01-12T22:15:00Z",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Petrie station"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 1800,
+     "startTime": "2027-01-12T22:26:00Z",
+     "headsign": "Ipswich station",
+     "routeShortName": "CAIP",
+     "routeId": "au-qld-Translink-SEQ_CAIP-5",
+     "from": {
+      "name": "Petrie station"
+     },
+     "to": {
+      "name": "Central station"
+     }
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2027-01-12T22:56:00Z",
+     "from": {
+      "name": "Central station"
+     },
+     "to": {
+      "name": "Central station"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 480,
+     "startTime": "2027-01-12T22:59:00Z",
+     "headsign": "Cannon Hill station",
+     "routeShortName": "BDCL",
+     "routeId": "au-qld-Translink-SEQ_BDCL-5",
+     "from": {
+      "name": "Central station"
+     },
+     "to": {
+      "name": "South Brisbane station"
+     }
+    },
+    {
+     "mode": "WALK",
+     "duration": 420,
+     "startTime": "2027-01-12T23:07:00Z",
+     "from": {
+      "name": "South Brisbane station"
+     },
+     "to": {
+      "name": "END"
+     }
+    }
+   ]
+  },
+  {
+   "startTime": "2027-01-12T22:21:00Z",
+   "endTime": "2027-01-12T23:29:00Z",
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 660,
+     "startTime": "2027-01-12T22:21:00Z",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Petrie station"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 2340,
+     "startTime": "2027-01-12T22:32:00Z",
+     "headsign": "Springfield Central station",
+     "routeShortName": "RPSP",
+     "routeId": "au-qld-Translink-SEQ_RPSP-5",
+     "from": {
+      "name": "Petrie station"
+     },
+     "to": {
+      "name": "Central station"
+     }
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2027-01-12T23:11:00Z",
+     "from": {
+      "name": "Central station"
+     },
+     "to": {
+      "name": "Central station"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 480,
+     "startTime": "2027-01-12T23:14:00Z",
+     "headsign": "Cleveland station",
+     "routeShortName": "BDCL",
+     "routeId": "au-qld-Translink-SEQ_BDCL-5",
+     "from": {
+      "name": "Central station"
+     },
+     "to": {
+      "name": "South Brisbane station"
+     }
+    },
+    {
+     "mode": "WALK",
+     "duration": 420,
+     "startTime": "2027-01-12T23:22:00Z",
+     "from": {
+      "name": "South Brisbane station"
+     },
+     "to": {
+      "name": "END"
+     }
+    }
+   ]
+  }
+ ],
+ "airport": [
+  {
+   "startTime": "2027-01-12T22:29:00Z",
+   "endTime": "2027-01-12T23:04:00Z",
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2027-01-12T22:29:00Z",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Central station"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 1200,
+     "startTime": "2027-01-12T22:31:00Z",
+     "headsign": "Domestic Airport station",
+     "routeShortName": "CLBD",
+     "routeId": "au-qld-Translink-SEQ_CLBD-5",
+     "from": {
+      "name": "Central station"
+     },
+     "to": {
+      "name": "International Airport station"
+     }
+    },
+    {
+     "mode": "WALK",
+     "duration": 780,
+     "startTime": "2027-01-12T22:51:00Z",
+     "from": {
+      "name": "International Airport station"
+     },
+     "to": {
+      "name": "END"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,112 @@
+/*
+ * Design tokens. Components use these roles, never raw colours.
+ *
+ * Colour jobs are kept apart:
+ *   - status-*  : how fresh the data is (live / delayed / stale / unavailable).
+ *                 Always shown with an icon and a word, never colour alone.
+ *   - delay-*   : early / within band / late. A diverging pair (cool vs warm) around a
+ *                 neutral, so "nothing unusual" reads as neutral.
+ *   - accent    : plum: the logo, the selected choice, main buttons, links, pins, how easy
+ *                 parking is, and focus. BrisPulse already uses blue, red, green, amber and
+ *                 teal to mean something, so plum cannot be mistaken for any of them.
+ * Dark values are chosen for the dark surface, not inverted from light.
+ */
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f0efec;
+  --text: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #6b6a65;
+  --border: rgba(11, 11, 11, 0.12);
+  --border-strong: rgba(11, 11, 11, 0.24);
+  --bar: #ffffff;
+  --accent: #7a2e6e;
+  --accent-contrast: #ffffff;
+  /* Behind a row of choices: in a bar or panel, and directly on the page. */
+  --track: #f0efec;
+  --track-on-page: #f0efec;
+
+  --delay-early: #2a78d6;
+  --delay-within: #b9b8b0;
+  --delay-late: #e34948;
+  /* Darker steps for delay words: text needs 4.5:1, a bar or dot only 3:1. */
+  --delay-early-text: #1f63b8;
+  --delay-late-text: #c62828;
+
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
+  --status-good-text: #006300;
+  --status-warning-text: #7a5200;
+  --status-serious-text: #9a3d14;
+  --status-critical-text: #a82020;
+
+  --radius: 10px;
+  --radius-small: 6px;
+  --radius-segment: 8px;
+  --shadow: 0 1px 2px rgba(11, 11, 11, 0.06), 0 4px 16px rgba(11, 11, 11, 0.06);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --nav-height: 56px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --surface-raised: #222220;
+    --surface-sunken: #141413;
+    --text: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #98968f;
+    --border: rgba(255, 255, 255, 0.12);
+    --border-strong: rgba(255, 255, 255, 0.24);
+    --bar: #1b1b1b;
+    --accent: #e29ad4;
+    --accent-contrast: #0b0b0b;
+    --track: #0d0d0d;
+    --track-on-page: #222220;
+    --delay-early: #3987e5;
+    --delay-within: #5f5e58;
+    --delay-late: #e66767;
+    --delay-early-text: #6ba3ee;
+    --delay-late-text: #e66767;
+    --status-good-text: #4cc94c;
+    --status-warning-text: #fab219;
+    --status-serious-text: #f09a78;
+    --status-critical-text: #f08080;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.35);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --surface-raised: #222220;
+  --surface-sunken: #141413;
+  --text: #f0efec;
+  --text-secondary: #c3c2b7;
+  --text-muted: #98968f;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --bar: #1b1b1b;
+  --accent: #e29ad4;
+  --accent-contrast: #0b0b0b;
+  --track: #0d0d0d;
+  --track-on-page: #222220;
+  --delay-early: #3987e5;
+  --delay-within: #5f5e58;
+  --delay-late: #e66767;
+  --delay-early-text: #6ba3ee;
+  --delay-late-text: #e66767;
+  --status-good-text: #4cc94c;
+  --status-warning-text: #fab219;
+  --status-serious-text: #f09a78;
+  --status-critical-text: #f08080;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.35);
+}

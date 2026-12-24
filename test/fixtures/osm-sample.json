@@ -1,0 +1,363 @@
+{
+ "_": "\u00a9 OpenStreetMap contributors, ODbL 1.0, 24 December 2026",
+ "elements": [
+  {
+   "type": "way",
+   "id": 24983951,
+   "center": {
+    "lat": -27.2693376,
+    "lon": 152.9807874
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "building": "parking",
+    "building:levels": "2",
+    "capacity:disabled": "0",
+    "fee": "no",
+    "name": "Petrie park 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "park_ride": "yes",
+    "parking": "multi-storey",
+    "supervised": "no",
+    "surface": "asphalt",
+    "toilets:wheelchair": "no",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 37697028,
+   "center": {
+    "lat": -27.3120728,
+    "lon": 152.9900337
+   },
+   "tags": {
+    "amenity": "parking",
+    "park_ride": "train",
+    "toilets:wheelchair": "no",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 41121391,
+   "center": {
+    "lat": -27.2671227,
+    "lon": 152.9821261
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "capacity": "131",
+    "capacity:disabled": "0",
+    "fee": "no",
+    "name": "Petrie park 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "park_ride": "yes",
+    "parking": "surface",
+    "supervised": "no",
+    "surface": "asphalt",
+    "toilets:wheelchair": "no",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 70069270,
+   "center": {
+    "lat": -27.6171076,
+    "lon": 153.3102004
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "fee": "no",
+    "park_ride": "yes",
+    "parking": "surface",
+    "surface": "gravel"
+   }
+  },
+  {
+   "type": "way",
+   "id": 233813436,
+   "center": {
+    "lat": -27.2699954,
+    "lon": 152.9803955
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "capacity": "35",
+    "capacity:disabled": "0",
+    "fee": "no",
+    "name": "Petrie park 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "park_ride": "yes",
+    "parking": "surface",
+    "supervised": "no",
+    "surface": "asphalt",
+    "toilets:wheelchair": "no",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 358314636,
+   "center": {
+    "lat": -28.0713041,
+    "lon": 153.378563
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "description": "Passenger pick up set down ",
+    "fee": "no",
+    "maxstay": "20",
+    "name": "Robina park 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "park_ride": "yes",
+    "parking": "surface",
+    "supervised": "no",
+    "surface": "asphalt",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 366060612,
+   "center": {
+    "lat": -27.4785747,
+    "lon": 152.9838355
+   },
+   "tags": {
+    "access": "yes",
+    "amenity": "parking",
+    "fee": "no",
+    "park_ride": "bus",
+    "parking": "surface",
+    "surface": "asphalt",
+    "toilets:wheelchair": "no",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 381872281,
+   "center": {
+    "lat": -27.5661445,
+    "lon": 152.9501473
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "fee": "no",
+    "park_ride": "yes",
+    "parking": "surface"
+   }
+  },
+  {
+   "type": "way",
+   "id": 954907809,
+   "center": {
+    "lat": -27.268941,
+    "lon": 152.980672
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "capacity": "24",
+    "capacity:disabled": "0",
+    "fee": "no",
+    "name": "Petrie park 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "park_ride": "yes",
+    "parking": "surface",
+    "supervised": "no",
+    "surface": "asphalt",
+    "toilets:wheelchair": "no",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1068931542,
+   "center": {
+    "lat": -27.5683548,
+    "lon": 153.0360012
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "fee": "no",
+    "kiss_ride": "yes",
+    "maxstay": "2 minutes",
+    "name": "Coopers Plains park 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "orientation": "parallel",
+    "park_ride": "yes",
+    "parking": "street_side",
+    "supervised": "no",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1377157571,
+   "center": {
+    "lat": -27.4044289,
+    "lon": 152.9694233
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "capacity": "6",
+    "capacity:disabled": "0",
+    "fee": "no",
+    "kiss_ride": "yes",
+    "maxstay": "2 minutes",
+    "name": "Oxford Park kiss 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "orientation": "parallel",
+    "park_ride": "yes",
+    "parking": "street_side",
+    "supervised": "no",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1445886452,
+   "center": {
+    "lat": -27.8168258,
+    "lon": 153.2959364
+   },
+   "tags": {
+    "amenity": "parking",
+    "park_ride": "train",
+    "parking": "surface"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1474303811,
+   "center": {
+    "lat": -27.87964,
+    "lon": 153.3307454
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "fee": "no",
+    "park_ride": "yes",
+    "parking": "surface"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1565717978,
+   "center": {
+    "lat": -27.5678649,
+    "lon": 153.0358419
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "fee": "no",
+    "kiss_ride": "yes",
+    "maxstay": "2 minutes",
+    "name": "Coopers Plains park 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "orientation": "parallel",
+    "park_ride": "yes",
+    "parking": "street_side",
+    "supervised": "no",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1565717979,
+   "center": {
+    "lat": -27.5675739,
+    "lon": 153.0357517
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "fee": "no",
+    "kiss_ride": "yes",
+    "maxstay": "2 minutes",
+    "name": "Coopers Plains park 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "orientation": "parallel",
+    "park_ride": "yes",
+    "parking": "street_side",
+    "supervised": "no",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 16306306,
+   "center": {
+    "lat": -27.2682353,
+    "lon": 152.981541
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "capacity": "32",
+    "capacity:disabled": "9",
+    "fee": "no",
+    "name": "Petrie park 'n' ride",
+    "operator": "Queensland Rail",
+    "operator:type": "public",
+    "operator:wikidata": "Q379439",
+    "park_ride": "yes",
+    "parking": "surface",
+    "supervised": "no",
+    "surface": "asphalt",
+    "toilets:wheelchair": "no",
+    "type": "multipolygon",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 16386918,
+   "center": {
+    "lat": -27.6180964,
+    "lon": 153.3108952
+   },
+   "tags": {
+    "access": "customers",
+    "amenity": "parking",
+    "fee": "no",
+    "park_ride": "yes",
+    "parking": "surface",
+    "surface": "asphalt",
+    "type": "multipolygon",
+    "wheelchair": "yes"
+   }
+  }
+ ]
+}

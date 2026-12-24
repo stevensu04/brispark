@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { BRAND } from "../src/config/brand.ts";
+import { accessible, network, open, trip } from "./helpers/web.tsx";
+
+// jsdom has no WebGL. The map is checked in a real browser.
+vi.mock("../src/components/TripMap.tsx", () => ({
+  default: ({ pins }: { pins: { label: string }[] }) => <div data-testid="map">{pins.map((p) => p.label).join("|")}</div>,
+}));
+
+describe("results", () => {
+  it("lists three streets with price, difficulty, limit and source", async () => {
+    const { container } = open(trip());
+    const cards = await screen.findAllByRole("listitem", { name: "" }).then(() => container.querySelectorAll(".card"));
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      expect(card.textContent).toMatch(/About \$\d+\.\d\d/);
+      expect(card.textContent).toMatch(/Usually easy|Can be tight|Usually hard/);
+      expect(card.textContent).toMatch(/-(hour|minute) limit/);
+      expect(card.textContent).toMatch(/Price is for 9(:\d\d)? am to 12:\d\d pm, with the walk there and back\./);
+      expect(card.textContent).toMatch(/Forecast/);
+    }
+    expect(document.title).toBe(`Parking near South Bank · ${BRAND.name}`);
+    await accessible(container);
+  });
+
+  it("sorts, shows every street, and keeps the map in step", async () => {
+    const user = userEvent.setup();
+    const { container } = open(trip());
+    await user.click(await screen.findByRole("button", { name: "Cheapest" }));
+    await user.click(screen.getByRole("button", { name: /Show all \d+ streets/ }));
+    const prices = [...container.querySelectorAll(".price")].map((p) => Number(p.textContent!.replace(/[^\d.]/g, "")));
+    expect(prices.length).toBeGreaterThan(3);
+    expect(prices).toEqual([...prices].sort((a, b) => a - b));
+    expect((await screen.findByTestId("map")).textContent!.split("|")).toHaveLength(prices.length);
+  });
+
+  it("warns about a parking ban that starts after the stay", async () => {
+    const user = userEvent.setup();
+    const { container } = open(trip({ name: "City", to: [-27.4727, 153.03], arrive: 780, stay: 60 }));
+    await user.click(await screen.findByRole("button", { name: /Show all/ }));
+    expect(container.textContent).toMatch(/Leave before \d pm\. (Cars are towed|Parking is banned) after that\./);
+    // Kangaroo Point is across the river from here, over one footbridge.
+    expect(container.textContent).toContain("Brisbane City");
+  });
+
+  it("shows no price or forecast when the stay touches a public holiday", async () => {
+    const { container } = open(trip({ date: "2026-12-24", arrive: 1020, stay: 120 }));
+    expect(await screen.findByText("Public holiday. Check the signs.")).toBeTruthy();
+    expect(container.querySelector(".results")!.textContent).not.toMatch(/\$|Usually/);
+  });
+
+  it("says when the council has no forecast yet", async () => {
+    open(trip({ date: "2027-12-01" }));
+    expect(await screen.findByText(/No forecast for this date yet/)).toBeTruthy();
+  });
+
+  it("explains why nothing fits", async () => {
+    open(trip({ date: "2027-01-13", arrive: 570, stay: 1200 }));
+    expect(await screen.findByText(/None of the \d+ paid zones within a short walk fits this trip/)).toBeTruthy();
+    expect(screen.getAllByText(/ban parking for part|time limit shorter/).length).toBeGreaterThan(0);
+  });
+
+  it("offers another try when the data cannot be loaded", async () => {
+    vi.resetModules();
+    const { App: Fresh } = await import("../src/App.tsx");
+    network.offline = true;
+    open(trip(), Fresh);
+    const again = await screen.findByRole("button", { name: "Try again" });
+    network.offline = false;
+    await userEvent.setup().click(again);
+    expect(await screen.findByText(/streets fit this trip/)).toBeTruthy();
+  });
+});
