@@ -1,7 +1,7 @@
 import { LocateFixed } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import type { Place } from "../data/places.ts";
 import { inSouthEastQueensland, type Point } from "../domain/geo.ts";
+import type { Place } from "../domain/places.ts";
 import { brisbaneNow, fromClock, sayStay, toClock } from "../lib/time.ts";
 import { roughly, tripLink, type Trip } from "../lib/trip.ts";
 import { PlaceSearch } from "./PlaceSearch.tsx";

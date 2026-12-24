@@ -29,6 +29,8 @@ function load<T>(file: string): Promise<T> {
   return request as Promise<T>;
 }
 
+export const loadZones = (): Promise<Zone[]> => load<Zone[]>("council/zones.json");
+
 export const loadLots = (): Promise<Lot[]> => load<Lot[]>("osm/lots.json");
 
 /** The routes BrisPulse had a page for when this site's data was built. */
@@ -37,7 +39,7 @@ export const loadBrisPulseRoutes = async (): Promise<ReadonlySet<string>> => new
 export async function loadCouncil(date: string): Promise<Council> {
   const [manifest, zones, river] = await Promise.all([
     load<Manifest>("manifest.json"),
-    load<Zone[]>("council/zones.json"),
+    loadZones(),
     load<River>("osm/river.json"),
   ]);
   const covered = date >= manifest.forecast.from && date <= manifest.forecast.to;

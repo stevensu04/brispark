@@ -7,7 +7,7 @@ import { toClock } from "../lib/time.ts";
  * a comparison makes four requests, each answer is kept, and a refusal is retried only once.
  * https://transitous.org/api/
  */
-const API = "https://api.transitous.org/api";
+export const API = "https://api.transitous.org/api";
 
 /** The date is outside the timetables the trip planner has loaded. */
 export class NoTimetable extends Error {}

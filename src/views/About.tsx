@@ -108,7 +108,7 @@ export function About() {
       <h2>Privacy</h2>
       <p>
         There are no accounts and no tracking. What you type in the place box goes to{" "}
-        <a href="https://photon.komoot.io/">Photon</a>, a free OpenStreetMap search, and the map comes from{" "}
+        <a href="https://transitous.org/">Transitous</a>, a free service run by volunteers, and the map comes from{" "}
         <a href="https://openfreemap.org/">OpenFreeMap</a>. Your trip stays in the page address, after the #, which browsers do
         not send to our host. A link you share includes your starting point.
       </p>

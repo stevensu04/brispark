@@ -9,7 +9,8 @@ import { tripLink, type Trip, type TripFrom } from "../../src/lib/trip.ts";
 const NOW = new Date("2026-12-24T01:00:00Z");
 export const network = {
   offline: false,
-  photon: { features: [] as unknown[] },
+  /** What the place search finds. Null means it is down. */
+  places: [] as unknown[] | null,
   /** How the trip planner behaves, and what it was asked. */
   planner: "ok" as "ok" | "down" | "no-timetable" | "no-service",
   asked: [] as URL[],
@@ -34,7 +35,7 @@ function planner(url: URL): Response {
 
 beforeEach(() => {
   network.offline = false;
-  network.photon = { features: [] };
+  network.places = [];
   network.planner = "ok";
   network.asked = [];
   network.woken = [];
@@ -43,7 +44,7 @@ beforeEach(() => {
   // Kept data files, and a stand-in for the place search.
   vi.stubGlobal("fetch", async (url: string) => {
     if (network.offline) throw new TypeError("offline");
-    if (url.includes("photon")) return Response.json(network.photon);
+    if (url.includes("/geocode")) return network.places ? Response.json(network.places) : new Response("", { status: 503 });
     if (url.startsWith("https://brispulse")) return network.woken.push(url), new Response();
     if (url.includes("transitous")) return planner(new URL(url));
     return new Response(readFileSync(`test/fixtures/site-data/${url.replace(/^\.?\/data\//, "")}`));

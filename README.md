@@ -33,13 +33,15 @@ npm run preview     # the built site, with the same security headers as the live
 
 Prices for UQ St Lucia and Toowong Village are kept by hand in [src/domain/checked.ts](src/domain/checked.ts), with the date they were checked. After 90 days the site says they may be out of date.
 
-## Trip times
+## Trip times and place search
 
-Routes come from [Transitous](https://transitous.org/), a free service run by volunteers, straight from the browser. Its [rules](https://transitous.org/api/) shape the code in [src/data/routing.ts](src/data/routing.ts):
+Routes and place names come from [Transitous](https://transitous.org/), a free service run by volunteers, straight from the browser. Its [rules](https://transitous.org/api/) shape the code in [src/data/routing.ts](src/data/routing.ts):
 
 - The project must stay open-source and non-commercial, show a way to contact its maker, and link to the sources page.
 - More than 720 route requests a day need their agreement first. One comparison makes four, and answers are kept until the page is reloaded.
 - The browser must send a `Referer`, so never set `no-referrer`.
+- The place search waits for a pause in typing. Its answers are ordered again in [src/domain/places.ts](src/domain/places.ts), together with the council's street names and a short list of nicknames such as UQ.
+- Photon's public server is not an option: since December 2026 it is only for trying Photon out, and it refuses this site.
 
 The starting point is rounded to about 100 metres before it goes into a link or a request. How the options are compared is in [src/domain/options.ts](src/domain/options.ts).
 
@@ -70,4 +72,4 @@ The main colour is plum, `--accent` in [src/styles/tokens.css](src/styles/tokens
 
 ## Licences
 
-Code: [MIT](LICENSE). Data: `council/` is derived from Brisbane City Council open data (CC BY 4.0). `osm/` contains data from OpenStreetMap contributors and is under the ODbL 1.0. The same goes for the copies in `test/fixtures/site-data`.
+Code: [MIT](LICENSE). Data: `council/` is derived from Brisbane City Council open data (CC BY 4.0). `osm/` contains data from OpenStreetMap contributors and is under the ODbL 1.0. The same goes for the copies in `test/fixtures`.

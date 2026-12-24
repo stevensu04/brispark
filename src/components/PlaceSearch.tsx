@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { searchPlaces, type Place } from "../data/places.ts";
+import { searchPlaces } from "../data/places.ts";
+import { isNameOf, type Place } from "../domain/places.ts";
 
 interface Props {
   /** The form field's name, so the form can tell an empty box from an unfinished one. */
@@ -32,7 +33,7 @@ export function PlaceSearch({ name, label, value, onChange, error, children }: P
 
   useEffect(() => {
     const query = text.trim();
-    if (!typed.current || query.length < 3) return;
+    if (!typed.current || query.length < 2) return;
     const stop = new AbortController();
     const timer = setTimeout(() => {
       setState("searching");
@@ -45,7 +46,7 @@ export function PlaceSearch({ name, label, value, onChange, error, children }: P
         .catch(() => {
           if (!stop.signal.aborted) setState("failed");
         });
-    }, 300);
+    }, 400);
     return () => {
       clearTimeout(timer);
       stop.abort();
@@ -57,6 +58,13 @@ export function PlaceSearch({ name, label, value, onChange, error, children }: P
     onChange(place);
   };
 
+  /** Someone who typed a whole name and moved on meant that place, if only one has the name. */
+  const leave = () => {
+    setOpen(false);
+    const named = typed.current && !value ? places.filter((place) => isNameOf(text, place)) : [];
+    if (named.length === 1) onChange(named[0]!);
+  };
+
   const listOpen = open && places.length > 0;
   const note =
     state === "failed"
@@ -64,6 +72,8 @@ export function PlaceSearch({ name, label, value, onChange, error, children }: P
       : state === "done" && places.length === 0
         ? "No match in South East Queensland. Try a street, suburb or landmark."
         : null;
+  // With the search down there is no list to choose from, and the note above says so.
+  const shownError = state === "failed" ? null : error;
 
   return (
     <div className="field place">
@@ -81,20 +91,20 @@ export function PlaceSearch({ name, label, value, onChange, error, children }: P
         aria-autocomplete="list"
         aria-activedescendant={listOpen && active >= 0 ? `${id}-${active}` : undefined}
         aria-invalid={error !== null}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={shownError ? `${id}-error` : undefined}
         value={text}
         onChange={(event) => {
           typed.current = true;
           setText(event.target.value);
           setOpen(true);
-          if (event.target.value.trim().length < 3) {
+          if (event.target.value.trim().length < 2) {
             setPlaces([]);
             setState("idle");
           }
           if (value) onChange(null);
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onBlur={leave}
         onKeyDown={(event) => {
           if (!listOpen) return;
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -128,9 +138,9 @@ export function PlaceSearch({ name, label, value, onChange, error, children }: P
       <p className="small secondary" role="status">
         {note}
       </p>
-      {error && (
+      {shownError && (
         <p id={`${id}-error`} className="small error">
-          {error}
+          {shownError}
         </p>
       )}
       {children}
