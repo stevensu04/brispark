@@ -656,11 +656,38 @@ a.primary {
   gap: 16px;
 }
 .map {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   height: 280px;
+  gap: 4px;
+}
+/* Empty while the map's own code loads. */
+.map:empty,
+.map-view {
   overflow: hidden;
   background: var(--surface-sunken);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+/* One line is kept free, so the map does not shrink when the text arrives. */
+.map-credit {
+  min-height: 20px;
+}
+/* MapLibre's stylesheet loads later, so these need to be more specific than its own rules. */
+.map > .map-credit .maplibregl-ctrl-attrib {
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  text-align: right;
+  background: none;
+}
+.map > .map-credit .maplibregl-ctrl-attrib a {
+  color: inherit;
+  text-decoration: underline;
+}
+/* Pins have their own order, and none of them may cover the zoom buttons. */
+.map-view .maplibregl-canvas-container {
+  isolation: isolate;
 }
 .pin {
   width: 32px;
@@ -766,7 +793,6 @@ a.primary {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
   }
-  /* MapLibre's stylesheet loads later and sets "position: relative" on the map, so ".map" alone would lose. */
   .results > .map {
     position: sticky;
     top: 16px;
@@ -781,7 +807,8 @@ a.primary {
     order: -1;
   }
   .map {
-    height: 200px;
+    grid-template-rows: 200px minmax(20px, auto);
+    height: auto;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -1,4 +1,4 @@
-import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
+import { AttributionControl, LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // The worker must be a file the bundler knows about, or the map stays blank once built.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -29,6 +29,7 @@ interface Props {
 
 export default function TripMap({ to, name, pins, theme, from }: Props) {
   const container = useRef<HTMLDivElement>(null);
+  const credit = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const [failed, setFailed] = useState(false);
   const moved = useRef(false);
@@ -37,6 +38,9 @@ export default function TripMap({ to, name, pins, theme, from }: Props) {
 
   useEffect(() => {
     if (!container.current) return;
+    // Under the map rather than on it, where it would cover pins on a phone. OpenStreetMap
+    // allows that, and asks that a credit on the map stays open for its first five seconds.
+    const credits = new AttributionControl({ compact: false });
     try {
       const made = new MapLibreMap({
         container: container.current,
@@ -46,7 +50,9 @@ export default function TripMap({ to, name, pins, theme, from }: Props) {
         zoom: 14,
         // On a phone, one finger scrolls the page and two fingers move the map.
         cooperativeGestures: true,
+        attributionControl: false,
       });
+      credit.current?.append(credits.onAdd(made));
       made.addControl(new NavigationControl({ showCompass: false }), "top-right");
       // Turning a phone changes the map's shape, so the pins are fitted again, unless the
       // person has already moved the map to look at something.
@@ -65,6 +71,7 @@ export default function TripMap({ to, name, pins, theme, from }: Props) {
       setFailed(true);
     }
     return () => {
+      if (map.current) credits.onRemove();
       map.current?.remove();
       map.current = null;
     };
@@ -93,11 +100,13 @@ export default function TripMap({ to, name, pins, theme, from }: Props) {
       markers.push(new Marker({ element: start }).setLngLat(lngLat(from.point)).addTo(current));
       bounds.extend(lngLat(from.point));
     }
-    for (const pin of pins) {
+    for (const [i, pin] of pins.entries()) {
       const element = document.createElement("button");
       element.type = "button";
       element.className = "pin";
       element.textContent = pin.text;
+      // Where pins overlap, the first in the list is the one to see.
+      element.style.zIndex = String(pins.length - i);
       element.addEventListener("click", () => {
         const card = document.getElementById(pin.card ?? "");
         card?.scrollIntoView({ block: "center" });
@@ -109,13 +118,20 @@ export default function TripMap({ to, name, pins, theme, from }: Props) {
       markers.push(marker);
       bounds.extend(lngLat(pin.point));
     }
-    // Room for a pin's own size, without using up a short map on a phone.
-    fit.current = () => current.fitBounds(bounds, { padding: 40, maxZoom: 16, animate: false });
+    // Room for a pin's own size, and on the right for the zoom buttons, without using up a
+    // short map on a phone.
+    const padding = { top: 28, bottom: 28, left: 28, right: 56 };
+    fit.current = () => current.fitBounds(bounds, { padding, maxZoom: 16, animate: false });
     moved.current = false;
     fit.current();
     return () => markers.forEach((marker) => marker.remove());
   }, [pinKey, name, from?.point.join()]);
 
   if (failed) return <p className="map-missing small secondary">The map cannot be shown in this browser.</p>;
-  return <div ref={container} className="map" role="region" aria-label={`Map of ${from ? "your trip to" : "parking near"} ${name}`} />;
+  return (
+    <div className="map">
+      <div ref={container} className="map-view" role="region" aria-label={`Map of ${from ? "your trip to" : "parking near"} ${name}`} />
+      <div ref={credit} className="map-credit" />
+    </div>
+  );
 }
