@@ -760,14 +760,14 @@ a.primary {
     grid-row: 8;
   }
   .stack > .map {
-    position: relative;
     height: 360px;
   }
   .results {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
   }
-  .map {
+  /* MapLibre's stylesheet loads later and sets "position: relative" on the map, so ".map" alone would lose. */
+  .results > .map {
     position: sticky;
     top: 16px;
     height: calc(100dvh - 32px);
