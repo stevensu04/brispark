@@ -45,8 +45,16 @@ describe("findNearby", () => {
     expect(result.leftOut).toEqual({ "too-long": 1, banned: 1, "no-forecast": 1, unusable: 1 });
   });
 
+  it("keeps the streets that do not charge during the stay apart, closest first, once each", () => {
+    const off = (id: string, metres: number, street: string) => zone(id, metres, { street, paidHours: parsePaidHours("7AM-9AM", "MON-FRI") });
+    const result = find([off("a", 300, "Far St"), off("b", 100, "Near St"), off("c", 200, "Near St"), zone("d", 50)], "1111");
+    expect(result.maybeFree.map((item) => item.zone.id)).toEqual(["b", "a"]);
+    expect(ids(result.suggestions)).toEqual(["d"]);
+    expect(result).toMatchObject({ total: 4, leftOut: {} });
+  });
+
   it("suggests nothing on a public holiday", () => {
-    expect(find([zone("a", 10)], "1", "2027-01-26")).toMatchObject({ suggestions: [], leftOut: { "public-holiday": 1 } });
+    expect(find([zone("a", 10)], "1", "2027-01-26")).toMatchObject({ suggestions: [], maybeFree: [], leftOut: { "public-holiday": 1 } });
   });
 });
 

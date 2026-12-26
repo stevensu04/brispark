@@ -87,7 +87,7 @@ export const CHECKED_SITES: CheckedSite[] = [
     spreadOut: true,
     checkedOn: "2026-12-24",
     source: "https://about.uq.edu.au/campuses-facilities/parking-transport-and-maps/parking-zones-rates-and-permits/parking-st-lucia",
-    how: "Pay with PayStay. Students must link their UQ ID in the app, or they pay the visitor price.",
+    how: "UQ charges Monday to Friday, 7 am to 9 pm. Pay with PayStay. Students must link their UQ ID in the app, or they pay the visitor price.",
     options: uqOptions,
   },
   {

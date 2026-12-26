@@ -246,5 +246,233 @@
     }
    ]
   }
+ ],
+ "night": [
+  {
+   "startTime": "2027-01-15T20:14:00Z",
+   "endTime": "2027-01-15T21:42:00Z",
+   "legs": [
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Fortitude Valley station"
+     },
+     "duration": 600,
+     "startTime": "2027-01-15T20:14:00Z"
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Fortitude Valley station"
+     },
+     "to": {
+      "name": "Kallangur station"
+     },
+     "duration": 2460,
+     "startTime": "2027-01-15T20:24:00Z",
+     "headsign": "Kippa-Ring station",
+     "routeShortName": "BRRP",
+     "routeId": "au-qld-Translink-SEQ_BRRP-5"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Kallangur station"
+     },
+     "to": {
+      "name": "Kallangur station"
+     },
+     "duration": 120,
+     "startTime": "2027-01-15T21:05:00Z"
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Kallangur station"
+     },
+     "to": {
+      "name": "Whitehorse Rd near Cootha Dr"
+     },
+     "duration": 1020,
+     "startTime": "2027-01-15T21:16:00Z",
+     "headsign": "Kallangur Loop",
+     "routeShortName": "683",
+     "routeId": "au-qld-Translink-SEQ_683-8"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Whitehorse Rd near Cootha Dr"
+     },
+     "to": {
+      "name": "END"
+     },
+     "duration": 540,
+     "startTime": "2027-01-15T21:33:00Z"
+    }
+   ]
+  },
+  {
+   "startTime": "2027-01-15T20:44:00Z",
+   "endTime": "2027-01-15T22:25:00Z",
+   "legs": [
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Fortitude Valley station"
+     },
+     "duration": 600,
+     "startTime": "2027-01-15T20:44:00Z"
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Fortitude Valley station"
+     },
+     "to": {
+      "name": "Mango Hill station"
+     },
+     "duration": 2760,
+     "startTime": "2027-01-15T20:54:00Z",
+     "headsign": "Kippa-Ring station",
+     "routeShortName": "SPRP",
+     "routeId": "au-qld-Translink-SEQ_SPRP-5"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Mango Hill station"
+     },
+     "to": {
+      "name": "Mango Hill station"
+     },
+     "duration": 120,
+     "startTime": "2027-01-15T21:40:00Z"
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Mango Hill station"
+     },
+     "to": {
+      "name": "North Lakes station"
+     },
+     "duration": 300,
+     "startTime": "2027-01-15T21:43:00Z",
+     "headsign": "Mango Hill - Nth Lakes Loop",
+     "routeShortName": "687",
+     "routeId": "au-qld-Translink-SEQ_687-8"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "North Lakes station"
+     },
+     "to": {
+      "name": "North Lakes station"
+     },
+     "duration": 120,
+     "startTime": "2027-01-15T21:48:00Z"
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "North Lakes station"
+     },
+     "to": {
+      "name": "Old Gympie Rd at Butterfly Drive"
+     },
+     "duration": 420,
+     "startTime": "2027-01-15T22:06:00Z",
+     "headsign": "Kallangur station",
+     "routeShortName": "685",
+     "routeId": "au-qld-Translink-SEQ_685-8"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Old Gympie Rd at Butterfly Drive"
+     },
+     "to": {
+      "name": "END"
+     },
+     "duration": 720,
+     "startTime": "2027-01-15T22:13:00Z"
+    }
+   ]
+  },
+  {
+   "startTime": "2027-01-15T21:14:00Z",
+   "endTime": "2027-01-15T22:42:00Z",
+   "legs": [
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Fortitude Valley station"
+     },
+     "duration": 600,
+     "startTime": "2027-01-15T21:14:00Z"
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Fortitude Valley station"
+     },
+     "to": {
+      "name": "Kallangur station"
+     },
+     "duration": 2460,
+     "startTime": "2027-01-15T21:24:00Z",
+     "headsign": "Kippa-Ring station",
+     "routeShortName": "SPRP",
+     "routeId": "au-qld-Translink-SEQ_SPRP-5"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Kallangur station"
+     },
+     "to": {
+      "name": "Kallangur station"
+     },
+     "duration": 120,
+     "startTime": "2027-01-15T22:05:00Z"
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Kallangur station"
+     },
+     "to": {
+      "name": "Whitehorse Rd near Cootha Dr"
+     },
+     "duration": 1020,
+     "startTime": "2027-01-15T22:16:00Z",
+     "headsign": "Kallangur Loop",
+     "routeShortName": "683",
+     "routeId": "au-qld-Translink-SEQ_683-8"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Whitehorse Rd near Cootha Dr"
+     },
+     "to": {
+      "name": "END"
+     },
+     "duration": 540,
+     "startTime": "2027-01-15T22:33:00Z"
+    }
+   ]
+  }
  ]
 }

@@ -19,7 +19,7 @@ const allWeek = zone({
 
 describe("parkingCost", () => {
   it("prices the spec's worked example", () => {
-    expect(parkingCost(zone(), WED, at(9.5), 180)).toEqual({ dollars: 13.5, freeFifteen: false });
+    expect(parkingCost(zone(), WED, at(9.5), 180)).toEqual({ dollars: 13.5, freeFifteen: false, partly: null });
     expect(parkingCost(zone({ rates: { weekday: 6.85, offPeak: null } }), WED, at(9.5), 180)?.dollars).toBe(20.55);
   });
 
@@ -52,9 +52,22 @@ describe("parkingCost", () => {
   });
 
   it("gives 15 free minutes only to short stays", () => {
-    expect(parkingCost(zone(), WED, at(9), 15)).toEqual({ dollars: 0, freeFifteen: true });
+    expect(parkingCost(zone(), WED, at(9), 15)).toEqual({ dollars: 0, freeFifteen: true, partly: null });
     expect(parkingCost(zone(), WED, at(9), 30)?.dollars).toBe(2.25);
     expect(parkingCost(zone({ freeFifteen: false }), WED, at(9), 15)?.dollars).toBe(1.13);
+  });
+
+  it("says when charging stops during the stay", () => {
+    // The test that looked like a mistake: 4:52 pm to 7:08 pm on a street that charges until 5 pm.
+    const until5 = zone({ paidHours: parsePaidHours("8AM-5PM", "MON-FRI") });
+    expect(parkingCost(until5, WED, 1012, 136)).toEqual({ dollars: 0.6, freeFifteen: false, partly: { minutes: 8, until: at(17) } });
+    // A new price at 7 pm is not an end.
+    expect(parkingCost(allWeek, WED, at(18), at(5))?.partly).toEqual({ minutes: at(4), until: at(22) });
+    expect(parkingCost(allWeek, WED, at(18), 120)?.partly).toBeNull();
+  });
+
+  it("does not give one end when charging starts again", () => {
+    expect(parkingCost(zone(), WED, at(18), at(14))?.partly).toEqual({ minutes: at(2), until: null });
   });
 
   it("does not turn a missing rate into a free one", () => {

@@ -1,23 +1,24 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { lazy, Suspense, type ReactNode } from "react";
 import { BrisPulseLink } from "../components/BrisPulseLink.tsx";
 import { DataTag, EaseLabel, type DataKind } from "../components/Labels.tsx";
+import { directionsLink } from "../components/StreetCard.tsx";
 import type { Pin } from "../components/TripMap.tsx";
 import { TripPage } from "../components/TripPage.tsx";
 import { useComparison, type Comparison } from "../data/useComparison.ts";
 import { liveSteps } from "../domain/brispulse.ts";
-import { centreOf, badges, headline, parkMinutes, rideMinutes, type Total } from "../domain/options.ts";
+import { centreOf, badges, headline, parkMinutes, rideMinutes, type ParkTarget, type Total } from "../domain/options.ts";
 import type { Journey } from "../domain/journey.ts";
 import type { Theme } from "../lib/theme.ts";
 import { sayMinutes, sayMoney } from "../lib/time.ts";
 import { tripLink, type Option, type TripFrom } from "../lib/trip.ts";
-import { NO_PARKING, NO_TIMES, NO_TIMETABLE, hasPassed, leavesSoon, sayCapacity, sayLeave, sayRoute } from "../lib/words.ts";
+import { NO_PARKING, NO_TIMES, NO_TIMETABLE, endsLate, hasPassed, leavesSoon, sayCapacity, sayCharged, sayDriveLeave, sayLeave, sayRoute, sayStreets } from "../lib/words.ts";
 
 const TripMap = lazy(() => import("../components/TripMap.tsx"));
 
 const OPTION_NAMES: Record<Option, string> = { park: "Park nearby", ride: "Park & ride", transit: "Transit all the way" };
 
-const DETAILS: Record<Option, string> = { park: "Parking details", ride: "Park & ride details", transit: "Transit details" };
+const DETAILS: Record<Option, string> = { park: "Parking details", ride: "Park & ride details and way back", transit: "Transit details and way back" };
 
 /** Always these five, in this order, so the cards can be read across. */
 interface Facts {
@@ -42,6 +43,21 @@ function Fare({ oneWay }: { oneWay: number | null }) {
     <>
       {sayMoney(oneWay * 2)}
       <Sub>Fares there and back</Sub>
+    </>
+  );
+}
+
+function ParkCost({ target }: { target: ParkTarget }) {
+  if (target.dollars === null) return <>May be free<Sub>The meters do not charge then. Check the signs</Sub></>;
+  return (
+    <>
+      {target.dollars === 0 ? "Free" : `${target.prices.length ? "From" : "About"} ${sayMoney(target.dollars)}`}
+      <Sub>
+        {target.kind === "Forecast"
+          ? `${sayMinutes(target.parked.minutes)} parked. ${target.partly ? `${sayCharged(target.partly)} ` : ""}Confirm at the meter`
+          : target.prices.map((price) => `${price.who} ${sayMoney(price.dollars)}`).join(", ") || "Parking"}
+      </Sub>
+      {target.maybeFree > 0 && target.dollars > 0 && <Sub>Parking on {sayStreets(target.maybeFree)} nearby may be free: see the details</Sub>}
     </>
   );
 }
@@ -73,21 +89,12 @@ function parkCard(trip: TripFrom, { park, drives }: Comparison): Card {
         drive === null ? noDrive : (
           <>
             {sayMinutes(parkMinutes(target, drive))}
-            <Sub>{sayLeave(trip, trip.arrive - parkMinutes(target, drive))}</Sub>
+            <Sub>{sayDriveLeave(trip, trip.arrive - parkMinutes(target, drive))}</Sub>
           </>
         ),
-      cost: (
-        <>
-          {target.dollars === 0 ? "Free" : `${target.prices.length ? "From" : "About"} ${sayMoney(target.dollars)}`}
-          <Sub>
-            {target.kind === "Forecast"
-              ? `${sayMinutes(target.parked.minutes)} parked. Confirm at the meter`
-              : target.prices.map((price) => `${price.who} ${sayMoney(price.dollars)}`).join(", ") || "Parking"}
-          </Sub>
-        </>
-      ),
+      cost: <ParkCost target={target} />,
       walking: target.walkVaries ? <>Allow {target.walk} min<Sub>Depends on the zone</Sub></> : target.walk === 0 ? "None" : `About ${target.walk} min`,
-      parking: target.ease ? <EaseLabel ease={target.ease} /> : <>Unknown<Sub>No forecast for this site</Sub></>,
+      parking: target.ease ? <EaseLabel ease={target.ease} /> : <>Unknown<Sub>{target.kind === "Checked" ? "No forecast for this site" : "No forecast when meters are off"}</Sub></>,
       data: target.kind,
     },
   };
@@ -111,7 +118,7 @@ function rideCard(trip: TripFrom, { drives, rides }: Comparison): Card {
     state: "facts",
     facts: {
       how: `Drive ${sayMinutes(ride.drive)} to ${ride.lot.name}, then ${lowerFirst(sayRoute(ride.journey))}`,
-      time: <>{sayMinutes(rideMinutes(ride))}<Sub>{sayLeave(trip, ride.leave)}</Sub></>,
+      time: <>{sayMinutes(rideMinutes(ride))}<Sub>{sayDriveLeave(trip, ride.leave)}</Sub></>,
       cost: <Fare oneWay={ride.journey.fare} />,
       walking: `About ${ride.journey.walk} min`,
       parking: <>No live count<Sub>{sayCapacity(ride.lot)}</Sub></>,
@@ -176,6 +183,7 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
   const target = park.status === "ready" && typeof park.value === "object" ? park.value : null;
   const parkTime = totals.find((total) => total.kind === "park")?.minutes;
   const live: Partial<Record<Option, ReactNode>> = {
+    ...(target && { park: trafficLink(trip, target) }),
     ...(ride && { ride: liveLink(trip, ride.journey, ride.leave) }),
     ...(transit.status === "ready" && transit.value && { transit: liveLink(trip, transit.value, transit.value.start) }),
   };
@@ -196,6 +204,9 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
         {settled ? (headline(totals, complete) ?? "There is not enough information to compare these options.") : "Comparing your options…"}
       </p>
       {late && <p className="notice">Some options needed an earlier start. Use Change trip to choose a later arrival time.</p>}
+      {settled && endsLate(trip) && (ride || (transit.status === "ready" && transit.value)) && (
+        <p className="notice">You leave late, when few services run. Check the way back in the details before you choose public transport or park &amp; ride.</p>
+      )}
       {settled && failed && (
         <button type="button" className="secondary-button" onClick={retry}>
           Try again
@@ -217,6 +228,14 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
     </>
   );
 }
+
+/** Our own times are for empty roads, and Google knows the traffic. It gets the starting point only as roughly as we keep it. */
+const trafficLink = (trip: TripFrom, target: ParkTarget): ReactNode => (
+  <a className="out" href={directionsLink(target.point, trip.from.point)} target="_blank" rel="noreferrer">
+    Check traffic in Google Maps
+    <ArrowUpRight size={16} aria-hidden="true" />
+  </a>
+);
 
 /** To the first service of the trip. The details page links to the rest. */
 function liveLink(trip: TripFrom, journey: Journey, leave: number): ReactNode {

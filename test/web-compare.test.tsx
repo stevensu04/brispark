@@ -36,6 +36,39 @@ describe("the comparison", () => {
     expect(network.asked).toHaveLength(4);
   });
 
+  it("says beside each driving time that it is without traffic, and leads to a map that knows the traffic", async () => {
+    const from = start();
+    open(trip(from));
+    await screen.findByText(/^Public transport saves/);
+    const [park, ride, transit] = await Promise.all([card("Park nearby"), card("Park & ride"), card("Transit all the way")]);
+    expect(facts(park)[0]![1]).toMatch(/Leave by \d+:\d\d am if there is no traffic$/);
+    expect(facts(ride)[0]![1]).toMatch(/if there is no traffic$/);
+    expect(facts(transit)[0]![1]).toMatch(/Leave by \d+:\d\d am$/);
+    const link = new URL(within(park).getByRole("link", { name: "Check traffic in Google Maps" }).getAttribute("href")!);
+    expect(link.searchParams.get("origin")).toMatch(/^-\d+\.\d{1,3},\d+\.\d{1,3}$/); // rounded, as everywhere else
+  });
+
+  it("offers a street that may be free when nothing charges, and does not call it cheapest", async () => {
+    // Sunday morning, when most meters are off.
+    const { container } = open(trip({ ...start(), date: "2027-01-03", stay: 720 }));
+    await waitFor(async () => expect(facts(await card("Park nearby"))[1]![1]).toBe("May be freeThe meters do not charge then. Check the signs"));
+    const park = await card("Park nearby");
+    expect(facts(park)[3]![1]).toBe("UnknownNo forecast when meters are off");
+    expect(facts(park)[4]![1]).toContain("Location only");
+    expect(await screen.findByText("Parking nearby is the quickest, and it may be free: check the signs.")).toBeTruthy();
+    expect(screen.queryByText("Cheapest")).toBeNull();
+    await accessible(container);
+  });
+
+  it("warns before a late trip back, and not before others", async () => {
+    const { unmount } = open(trip({ ...start(), stay: 780 }));
+    expect(await screen.findByText(/^You leave late, when few services run\./)).toBeTruthy();
+    unmount();
+    open(trip(start()));
+    await screen.findByText(/^Public transport saves/);
+    expect(screen.queryByText(/^You leave late/)).toBeNull();
+  });
+
   it("compares the other two where there is no parking data", async () => {
     open(trip({ name: "Southport", to: [-27.967, 153.414], from: start().from }));
     await screen.findByText(/^Of the options we can compare, public transport is the quickest/);
@@ -101,6 +134,40 @@ describe("option details", () => {
     expect(await screen.findByText("Train towards Ipswich")).toBeTruthy();
     expect(screen.getByText("Arrive at South Bank")).toBeTruthy();
     await accessible(container);
+  });
+
+  it("shows the way back, and later trips in case you miss it", async () => {
+    const { container } = open(trip(start()).replace("compare?", "compare/transit?"));
+    const back = await screen.findByRole("region", { name: "The way back" });
+    expect((await within(back).findByText(/^Leave at/)).textContent).toMatch(/^Leave at 12:\d\d pm, arrive at 1:\d\d pm\.$/);
+    expect(back.textContent).toContain("Your stay ends at 12:30 pm.");
+    expect(within(back).getByText("Arrive at Kallangur")).toBeTruthy();
+    expect(within(back).getByText(/^If you miss it, later ones leave at/)).toBeTruthy();
+    const asked = network.asked.filter((url) => url.searchParams.get("time") === "2027-01-13T02:30:00.000Z");
+    expect(asked.map((url) => url.searchParams.get("arriveBy"))).toEqual(["false"]);
+    expect(network.asked).toHaveLength(5);
+    await accessible(container);
+  });
+
+  it("goes back to the car, and then drives home", async () => {
+    open(trip(start()).replace("compare?", "compare/ride?"));
+    const back = await screen.findByRole("region", { name: "The way back" });
+    await within(back).findByText(/^Leave at/);
+    const steps = within(back).getAllByRole("listitem").map((step) => step.textContent!);
+    expect(steps.at(-2)).toMatch(/Drive to KallangurWithout traffic · \d+ min$/);
+    expect(steps.at(-1)).toMatch(/Arrive at Kallangur$/);
+  });
+
+  it("warns when nothing runs for hours, or at all", async () => {
+    network.wait = 494;
+    const { unmount } = open(trip({ ...start(), stay: 750 }).replace("compare?", "compare/transit?"));
+    const back = await screen.findByRole("region", { name: "The way back" });
+    expect(await within(back).findByText("We found no way back until 6:14 am the next day.")).toBeTruthy();
+    expect(back.textContent).toContain("That is 8 h 14 min after your stay ends at 10 pm. We count walks of up to 20 min, so a service may still take you part of the way.");
+    unmount();
+    network.wait = null;
+    open(trip(start()).replace("compare?", "compare/transit?"));
+    expect(await screen.findByText("We found no way back to Kallangur after 12:30 pm.")).toBeTruthy();
   });
 
   it("shows only parking when a link has no starting point", async () => {

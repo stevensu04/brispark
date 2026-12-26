@@ -4,18 +4,21 @@ import { BrisPulseLink } from "../components/BrisPulseLink.tsx";
 import { DataTag } from "../components/Labels.tsx";
 import { directionsLink } from "../components/StreetCard.tsx";
 import { TripPage } from "../components/TripPage.tsx";
-import { useComparison, type Load } from "../data/useComparison.ts";
+import { LONGEST_WALK_MINUTES } from "../data/routing.ts";
+import { useComparison, useWayBack, type Load } from "../data/useComparison.ts";
 import { liveSteps } from "../domain/brispulse.ts";
-import { FARE_SOURCE, type Journey, type Step, type Vehicle } from "../domain/journey.ts";
+import { FARE_SOURCE, type Journey, type Step, type Vehicle, type WayBack } from "../domain/journey.ts";
 import { centreOf, PARKING_MINUTES, rideMinutes, type Ride } from "../domain/options.ts";
 import type { Theme } from "../lib/theme.ts";
 import { sayMinutes, sayMoney, sayTime } from "../lib/time.ts";
 import type { TripFrom } from "../lib/trip.ts";
-import { NO_TIMES, NO_TIMETABLE, leavesSoon, sayCapacity, sayLeave, sayService } from "../lib/words.ts";
+import { NO_TIMES, NO_TIMETABLE, leavesSoon, sayCapacity, sayDriveLeave, sayLeave, sayService, sayWhen } from "../lib/words.ts";
 
 const TripMap = lazy(() => import("../components/TripMap.tsx"));
 
 const ICONS: Record<Vehicle, LucideIcon> = { Bus, Train: TrainFront, Tram: TramFront, Ferry: Ship, Service: Bus };
+
+const NO_TRAFFIC = "Without traffic";
 
 interface Line {
   icon: LucideIcon;
@@ -102,9 +105,72 @@ function Live({ trip, journey, leave }: { trip: TripFrom; journey: Journey; leav
   );
 }
 
-const LATE = 22 * 60;
-const LastService = ({ trip }: { trip: TripFrom }) =>
-  trip.arrive + trip.stay >= LATE ? <p className="notice">You leave late. Check when the last service home runs before you go.</p> : null;
+/** A longer wait than this changes the plan, so it gets a warning and not only a time. */
+const LONG_WAIT = 60;
+
+/** Often only the last bus has stopped, while trains still run. */
+const PART_WAY = `We count walks of up to ${LONGEST_WALK_MINUTES} min, so a service may still take you part of the way. Plan the rest before you go.`;
+
+/** With a ride, back to its car park and then home by car. */
+function TheWayBack({ trip, ride }: { trip: TripFrom; ride?: Ride }) {
+  const { back, retry } = useWayBack(trip, ride?.lot);
+  return (
+    <section className="stack" aria-labelledby="back" aria-busy={back.status === "loading"}>
+      <h2 id="back">The way back</h2>
+      {back.status !== "ready" ? (
+        <Problem load={back} retry={retry} />
+      ) : back.value ? (
+        <BackSteps trip={trip} ride={ride} {...back.value} />
+      ) : (
+        <div className="notice">
+          <p>
+            <strong>
+              We found no way back to {ride ? ride.lot.name : trip.from.name} after {sayWhen(trip.arrive + trip.stay)}.
+            </strong>{" "}
+            {PART_WAY}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function BackSteps({ trip, ride, journey, later }: WayBack & { trip: TripFrom; ride?: Ride | undefined }) {
+  const ready = trip.arrive + trip.stay;
+  const wait = journey.start - ready;
+  const end = journey.end + (ride?.drive ?? 0);
+  const lines: Line[] = [
+    ...linesOf(journey),
+    ...(ride ? [{ icon: CarFront, at: journey.end, text: `Drive to ${trip.from.name}`, detail: NO_TRAFFIC, minutes: ride.drive }] : []),
+  ];
+  const [next] = later;
+  return (
+    <>
+      {wait > LONG_WAIT ? (
+        <div className="notice">
+          <p>
+            <strong>We found no way back until {sayWhen(journey.start)}.</strong> That is {sayMinutes(wait)} after your stay ends at {sayWhen(ready)}.{" "}
+            {PART_WAY}
+          </p>
+        </div>
+      ) : (
+        <p>
+          <strong>
+            Leave at {sayWhen(journey.start)}, arrive at {sayWhen(end)}.
+          </strong>{" "}
+          Your stay ends at {sayWhen(ready)}.
+        </p>
+      )}
+      <Steps lines={lines} end={end} place={trip.from.name} />
+      {next !== undefined &&
+        (next - journey.start > LONG_WAIT ? (
+          <p className="notice">Do not miss it. The next one we found leaves at {sayWhen(next)}.</p>
+        ) : (
+          <p>If you miss it, later ones leave at {later.map(journey.start < 1440 ? sayWhen : sayTime).join(" and ")}.</p>
+        ))}
+    </>
+  );
+}
 
 const Problem = ({ load, retry }: { load: Load<unknown>; retry: () => void }) =>
   load.status === "loading" ? (
@@ -139,8 +205,8 @@ function Transit({ trip }: { trip: TripFrom }) {
         {sayMinutes(journey.end - journey.start)}. {sayLeave(trip, journey.start)}.
       </p>
       <Steps lines={linesOf(journey)} end={journey.end} place={trip.name} />
+      <TheWayBack trip={trip} />
       <Live trip={trip} journey={journey} leave={journey.start} />
-      <LastService trip={trip} />
       <Fares fare={journey.fare} />
       <Source />
     </div>
@@ -183,8 +249,8 @@ function ParkAndRide({ trip, theme }: { trip: TripFrom; theme: Theme }) {
           Directions to {best.lot.name}
           <ArrowUpRight size={16} aria-hidden="true" />
         </a>
+        <TheWayBack trip={trip} ride={best} />
         <Live trip={trip} journey={best.journey} leave={best.leave} />
-        <LastService trip={trip} />
         <Fares fare={best.journey.fare} />
         {others.map((ride, i) => (
           <details key={ride.lot.id} id={`site-${i + 2}`} className="reasons site" tabIndex={-1}>
@@ -215,14 +281,14 @@ function ParkAndRide({ trip, theme }: { trip: TripFrom; theme: Theme }) {
 
 function RideSteps({ ride, trip }: { ride: Ride; trip: TripFrom }) {
   const lines: Line[] = [
-    { icon: CarFront, at: ride.leave, text: `Drive to ${ride.lot.name}`, minutes: ride.drive },
+    { icon: CarFront, at: ride.leave, text: `Drive to ${ride.lot.name}`, detail: NO_TRAFFIC, minutes: ride.drive },
     { icon: CircleParking, at: ride.leave + ride.drive, text: "Park", detail: "Our allowance", minutes: PARKING_MINUTES },
     ...linesOf(ride.journey),
   ];
   return (
     <>
       <p className="headline">
-        {sayMinutes(rideMinutes(ride))}. {sayLeave(trip, ride.leave)}.
+        {sayMinutes(rideMinutes(ride))}. {sayDriveLeave(trip, ride.leave)}.
       </p>
       <Steps lines={lines} end={ride.journey.end} place={trip.name} />
     </>

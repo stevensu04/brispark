@@ -26,8 +26,8 @@ export function About() {
           <DataTag kind="Location only" />
         </dt>
         <dd>
-          Park &amp; ride sites from OpenStreetMap. We know where they are, and sometimes how many spaces they have, but not how full
-          they get.
+          Park &amp; ride sites from OpenStreetMap, and streets whose meters do not charge during your stay. We know where they are, and
+          sometimes how many spaces they have, but not how full they get.
         </dd>
         <dt>
           <DataTag kind="Timetable" />
@@ -45,8 +45,9 @@ export function About() {
       <h2>How the options are compared</h2>
       <ul>
         <li>
-          <strong>Park nearby</strong> is the cheapest place we would suggest: the street that is usually easiest, or a car park whose
-          prices we checked.
+          <strong>Park nearby</strong> is the street where parking is usually easiest, or a car park whose prices we checked if that costs
+          less. Its details may list cheaper streets that are harder to park on. If no street has a price, it is the closest one that may be
+          free.
         </li>
         <li>
           <strong>Park &amp; ride</strong> looks only at sites in the first half of your drive. Without that rule, the quickest answer is
@@ -56,7 +57,7 @@ export function About() {
           <strong>Transit all the way</strong> includes walking, waiting and changing.
         </li>
         <li>
-          Times are door to door. Both ways of driving allow 5 minutes to park. At UQ, where the walk depends on your zone, we allow 10
+          Times are door to door, and drives are timed on empty roads. In traffic, leave earlier than the time we give. Both ways of driving allow 5 minutes to park. At UQ, where the walk depends on your zone, we allow 10
           minutes for it.
         </li>
         <li>
@@ -102,6 +103,10 @@ export function About() {
           needs 3 h 22 min of parking.
         </li>
         <li>Prices count only the hours a meter charges, up to any daily cap. Card or app fees are not included.</li>
+        <li>
+          A street &ldquo;may be free&rdquo; when the council&rsquo;s list shows no charge at any time in your stay. The list does not have
+          every rule on the signs, so the signs decide.
+        </li>
         <li>The forecast is for the hour you park.</li>
       </ul>
 
@@ -115,7 +120,8 @@ export function About() {
       <p>
         When you compare options, your starting point, destination and time go to <a href="https://transitous.org/api/">Transitous</a> to
         work out routes. The starting point is rounded to about 100 metres first. Your browser shares your location only if you press
-        &ldquo;Use my location&rdquo;.
+        &ldquo;Use my location&rdquo;. The traffic link gives Google Maps your destination and the same rounded starting point, but only if you
+        press it.
       </p>
       <p>
         If you leave within the hour, the page sends BrisPulse one empty request, so it is awake when you need it. It says nothing about

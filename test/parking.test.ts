@@ -34,7 +34,17 @@ describe("checkParking", () => {
   });
 
   it("does not use the forecast for the hour after charging stops", () => {
-    expect(check(zone(), at(19), 60).status).toBe("outside-hours");
+    expect(check(zone(), at(19), 60).status).toBe("not-charging");
+  });
+
+  it("tells a stay with no charge at all from one where charging starts later", () => {
+    expect(check(zone(), at(19), at(12)).status).toBe("not-charging"); // until 7 am, when charging starts
+    expect(check(zone(), at(19), at(12) + 1).status).toBe("outside-hours");
+    expect(check(zone(), at(10), 240, "2027-01-16").status).toBe("not-charging"); // Saturday
+  });
+
+  it("does not call a banned street free, though its meter is off", () => {
+    expect(check(clearway, at(16.5), 60).status).toBe("banned");
   });
 
   it("does not use the forecast on public holidays", () => {

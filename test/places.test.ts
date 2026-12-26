@@ -5,7 +5,7 @@ import { isNameOf, meterStreets, pickPlaces, wordsOf } from "../src/domain/place
 
 const read = (file: string) => JSON.parse(readFileSync(`test/fixtures/${file}`, "utf8"));
 const streets = meterStreets(read("site-data/council/zones.json"));
-/** Real answers from the search service, kept on 24 December 2026. */
+/** Real answers from the search service, kept on 24 and 26 December 2026. */
 const answers: Record<string, Match[]> = read("place-search.json");
 const search = (text: string) => pickPlaces(text, readMatches(answers[text] ?? []), streets);
 const names = (text: string) => search(text).map((p) => `${p.name}, ${p.detail.split(",")[0]}`);
@@ -26,6 +26,12 @@ describe("place search", () => {
     ["griffith uni nathan", "Griffith University Nathan Campus, Nathan"],
     ["racecourse rd ascot", "Racecourse Road, Ascot"],
     ["mt coot-tha", "Mt. Coot-tha, Mount Coot-tha"],
+    ["the mater", "Mater Hospital Brisbane, South Brisbane"],
+    ["museum south bank", "Queensland Museum, South Bank"],
+    ["art gallery", "Queensland Art Gallery, South Bank"],
+    ["convention centre", "Brisbane Convention and Exhibition Centre, South Bank"],
+    ["the wesley", "The Wesley Hospital, Auchenflower"],
+    ["brisbane airport", "Brisbane Airport, Domestic Terminal, City of Brisbane"],
     ["movie world", "Warner Bros. Movie World Entry, Oxenford"],
   ])("puts the right place first for “%s”", (text, first) => {
     expect(names(text)[0]).toBe(first);
@@ -50,6 +56,18 @@ describe("place search", () => {
     const far = { ...hope, name: "125 Hope Street" };
     const right = { ...hope, name: "12 Hope Street" };
     expect(pickPlaces("12 hope st", [far, right], [])).toEqual([right]);
+  });
+
+  it("lists a place of our own once, though the map names another suburb", () => {
+    const gallery = search("art gallery").filter((p) => p.name === "Queensland Art Gallery");
+    expect(gallery).toHaveLength(1);
+    // Two streets with one name, close together, are still two streets.
+    const ann = (suburb: string, lat: number) => ({ name: "Ann St", detail: `${suburb}, City of Brisbane`, point: [lat, 153.03] as [number, number] });
+    expect(pickPlaces("ann st", [], [ann("Brisbane City", -27.465), ann("Fortitude Valley", -27.46)])).toHaveLength(2);
+  });
+
+  it("asks which terminal, and does not choose one for you", () => {
+    expect(search("brisbane airport").filter((p) => isNameOf("airport", p))).toHaveLength(2);
   });
 
   it("knows a whole name from part of one", () => {

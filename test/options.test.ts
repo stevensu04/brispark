@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHECKED_SITES } from "../src/domain/checked.ts";
 import { metresBetween, type Point } from "../src/domain/geo.ts";
 import { badges, headline, lotsToTry, parkMinutes, parkTarget, rideFrom, rideMinutes, shortlist, type Total } from "../src/domain/options.ts";
+import type { MaybeFree } from "../src/domain/nearby.ts";
 import type { Lot } from "../src/domain/types.ts";
-import { sayLeave } from "../src/lib/words.ts";
+import { endsLate, sayCharged, sayDriveLeave, sayLeave, sayWhen } from "../src/lib/words.ts";
 
 const lots: Lot[] = JSON.parse(readFileSync("test/fixtures/site-data/osm/lots.json", "utf8"));
 const kallangur: Point = [-27.251, 152.993];
@@ -45,18 +46,31 @@ it("counts driving, parking, the ride, and nothing after arriving", () => {
 describe("parking to compare", () => {
   const uq = { ...CHECKED_SITES.find((site) => site.id === "uq-st-lucia")!, metres: 0 };
   it("shows both prices when students and visitors pay differently", () => {
-    const target = parkTarget([], [uq], { date: "2027-01-13", arrive: 540, stay: 480 })!;
+    const target = parkTarget([], [uq], [], { date: "2027-01-13", arrive: 540, stay: 480 })!;
     expect(target).toMatchObject({ detail: "Blue zone", dollars: 6.15, walk: 10, walkVaries: true, parked: { from: 530, minutes: 500 }, ease: null, kind: "Checked" });
     expect(target.prices.map((p) => p.dollars)).toEqual([6.15, 11]);
     expect(parkMinutes(target, 27)).toBe(42);
   });
   it("counts the walk from Toowong Village against its free 3 hours", () => {
     const village = CHECKED_SITES.find((site) => site.id === "toowong-village")!;
-    const price = (metres: number) => parkTarget([], [{ ...village, metres }], { date: "2027-01-13", arrive: 540, stay: 180 })!.dollars;
+    const price = (metres: number) => parkTarget([], [{ ...village, metres }], [], { date: "2027-01-13", arrive: 540, stay: 180 })!.dollars;
     expect([price(0), price(700)]).toEqual([0, 4]);
   });
   it("offers nothing when the price is not published", () => {
-    expect(parkTarget([], [uq], { date: "2027-01-26", arrive: 540, stay: 480 })).toBeNull();
+    expect(parkTarget([], [uq], [], { date: "2027-01-26", arrive: 540, stay: 480 })).toBeNull();
+  });
+});
+
+describe("parking that may be free", () => {
+  const street = { zone: { street: "Grey St", suburb: "South Brisbane" }, point: southBank, metres: 300, walk: 5, parked: { from: 595, minutes: 250 } } as unknown as MaybeFree;
+  const trip = { date: "2027-01-03", arrive: 600, stay: 240 };
+  it("is offered without a price when nothing else fits", () => {
+    expect(parkTarget([], [], [street], trip)).toMatchObject({ name: "Grey St, South Brisbane", dollars: null, walk: 5, ease: null, kind: "Location only", maybeFree: 1 });
+    expect(parkTarget([], [], [], trip)).toBeNull();
+  });
+  it("does not replace a place whose price is known", () => {
+    const uq = { ...CHECKED_SITES.find((site) => site.id === "uq-st-lucia")!, metres: 0 };
+    expect(parkTarget([], [uq], [street], trip)).toMatchObject({ name: "UQ St Lucia campus", dollars: 0, maybeFree: 1 });
   });
 });
 
@@ -81,11 +95,14 @@ describe("the summary", () => {
     expect(headline([total("park", 50, 10), total("transit", 40, null)], true)).toMatch(/we don't know what it costs/);
   });
   it("says so when the quickest is also the cheapest", () => {
-    expect(headline([total("park", 20, 0), total("transit", 40, 1)], true)).toBe("Parking nearby is the quickest, and nothing we found is cheaper.");
+    expect(headline([total("park", 20, 0), total("transit", 40, 1)], true)).toBe("Parking nearby is the quickest, and no other option is cheaper.");
+  });
+  it("does not claim that nothing is cheaper when a price is unknown", () => {
+    expect(headline([total("park", 50, null), total("transit", 40, 1)], true)).toBe("Public transport is the quickest, and we don't know what every option costs.");
   });
   it("tags nothing, and says so, when an option is missing its time or price", () => {
     expect(badges(usual.slice(1), false)).toEqual({ park: [], ride: [], transit: [] });
-    expect(headline(usual.slice(1), false)).toBe("Of the options we can compare, park & ride is the quickest, and nothing we found is cheaper.");
+    expect(headline(usual.slice(1), false)).toBe("Of the options we can compare, park & ride is the quickest, and no other option is cheaper.");
   });
   it("does not compare one option with nothing", () => {
     expect(headline([usual[0]!], true)).toBeNull();
@@ -101,5 +118,16 @@ describe("when to leave", () => {
     expect(sayLeave(trip, 650)).toBe("Leave by 10:50 am, which has passed");
     expect(sayLeave(trip, 670)).toBe("Leave by 11:10 am");
     expect(sayLeave({ ...trip, date: "2026-12-25" }, -10)).toBe("Leave by 11:50 pm the day before");
+    expect(sayDriveLeave(trip, 650)).toBe("Leave by 10:50 am, which has passed");
+    expect(sayDriveLeave(trip, 670)).toBe("Leave by 11:10 am if there is no traffic");
+  });
+  it("knows a late end, also when the whole trip is at night", () => {
+    const ends = (arrive: number, stay: number) => endsLate({ ...trip, arrive, stay });
+    expect([ends(1140, 179), ends(1140, 180), ends(1380, 180), ends(60, 120), ends(300, 60)]).toEqual([false, true, true, true, false]);
+  });
+  it("says what the meter charges for, and which day it is", () => {
+    expect(sayCharged({ minutes: 8, until: 1020 })).toBe("The meter stops charging at 5 pm, so you pay for 8 min.");
+    expect(sayCharged({ minutes: 120, until: null })).toBe("The meter charges for 2 h of that time.");
+    expect([sayWhen(1320), sayWhen(1440 + 374)]).toEqual(["10 pm", "6:14 am the next day"]);
   });
 });

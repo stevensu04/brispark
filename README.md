@@ -38,7 +38,7 @@ Prices for UQ St Lucia and Toowong Village are kept by hand in [src/domain/check
 Routes and place names come from [Transitous](https://transitous.org/), a free service run by volunteers, straight from the browser. Its [rules](https://transitous.org/api/) shape the code in [src/data/routing.ts](src/data/routing.ts):
 
 - The project must stay open-source and non-commercial, show a way to contact its maker, and link to the sources page.
-- More than 720 route requests a day need their agreement first. One comparison makes four, and answers are kept until the page is reloaded.
+- More than 720 route requests a day need their agreement first. One comparison makes four, the way back one more when someone opens the details, and answers are kept until the page is reloaded.
 - The browser must send a `Referer`, so never set `no-referrer`.
 - The place search waits for a pause in typing. Its answers are ordered again in [src/domain/places.ts](src/domain/places.ts), together with the council's street names and a short list of nicknames such as UQ.
 - Photon's public server is not an option: since December 2026 it is only for trying Photon out, and it refuses this site.

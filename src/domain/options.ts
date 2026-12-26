@@ -2,7 +2,8 @@ import { sayMinutes } from "../lib/time.ts";
 import { siteWalk, type NearbySite } from "./checked.ts";
 import { metresBetween, type Point } from "./geo.ts";
 import type { Journey } from "./journey.ts";
-import { rank, type Ease, type Suggestion } from "./nearby.ts";
+import type { Cost } from "./cost.ts";
+import { rank, type Ease, type MaybeFree, type Suggestion } from "./nearby.ts";
 import { parkedFor, type Parked } from "./parking.ts";
 import type { Lot } from "./types.ts";
 
@@ -14,8 +15,10 @@ export interface ParkTarget {
   name: string;
   detail: string;
   point: Point;
-  /** What the driver who pays least would pay. */
-  dollars: number;
+  /** What the driver who pays least would pay. Null when it may be free, and only the signs can say. */
+  dollars: number | null;
+  /** Set when a street's meter charges for only part of the stay. */
+  partly: Cost["partly"];
   /** Each kind of driver's price, when they are not all the same. */
   prices: { who: string; dollars: number }[];
   walk: number;
@@ -23,22 +26,28 @@ export interface ParkTarget {
   walkVaries: boolean;
   parked: Parked;
   ease: Ease | null;
-  kind: "Forecast" | "Checked";
+  kind: "Forecast" | "Checked" | "Location only";
+  /** Streets nearby whose meters do not charge during the stay. */
+  maybeFree: number;
 }
 
 export function parkTarget(
   suggestions: readonly Suggestion[],
   sites: readonly NearbySite[],
+  maybeFree: readonly MaybeFree[],
   trip: { date: string; arrive: number; stay: number },
 ): ParkTarget | null {
-  const targets: ParkTarget[] = [];
+  const targets: (ParkTarget & { dollars: number })[] = [];
+  const shared = { maybeFree: maybeFree.length, partly: null };
   const street = rank(suggestions, "easiest")[0];
   if (street) {
     targets.push({
+      ...shared,
       name: `${street.zone.street}, ${street.zone.suburb}`,
       detail: "Street parking",
       point: street.point,
       dollars: street.cost.dollars,
+      partly: street.cost.partly,
       prices: [],
       walk: street.walk,
       walkVaries: false,
@@ -55,6 +64,7 @@ export function parkTarget(
       .sort((a, b) => a.dollars - b.dollars)[0];
     if (!cheapest) continue;
     targets.push({
+      ...shared,
       name: site.name,
       detail: cheapest.option.label,
       point: site.point,
@@ -67,7 +77,24 @@ export function parkTarget(
       kind: "Checked",
     });
   }
-  return targets.sort((a, b) => a.dollars - b.dollars || a.walk - b.walk)[0] ?? null;
+  const [best] = targets.sort((a, b) => a.dollars - b.dollars || a.walk - b.walk);
+  if (best) return best;
+  const [free] = maybeFree;
+  return free
+    ? {
+        ...shared,
+        name: `${free.zone.street}, ${free.zone.suburb}`,
+        detail: "Street parking",
+        point: free.point,
+        dollars: null,
+        prices: [],
+        walk: free.walk,
+        walkVaries: false,
+        parked: free.parked,
+        ease: null,
+        kind: "Location only",
+      }
+    : null;
 }
 
 /** The mapped car park in the middle of a site, so routes do not start from its far edge. */
@@ -162,9 +189,11 @@ export function headline(totals: readonly Total[], complete: boolean): string | 
 function verdict(totals: readonly Total[]): string {
   const quick = totals.reduce((best, t) => (t.minutes < best.minutes ? t : best));
   const priced = totals.filter((t): t is Total & { dollars: number } => t.dollars !== null);
+  // Parking has no price only when its meter does not charge.
+  if (quick.dollars === null && quick.kind === "park") return "Parking nearby is the quickest, and it may be free: check the signs.";
   if (quick.dollars === null || priced.length === 0) return `${NAMES[quick.kind]} is the quickest, but we don't know what it costs.`;
   const cheap = priced.reduce((best, t) => (t.dollars < best.dollars || (t.dollars === best.dollars && t.minutes < best.minutes) ? t : best));
-  if (cheap.dollars === quick.dollars) return `${NAMES[quick.kind]} is the quickest, and nothing we found is cheaper.`;
+  if (cheap.dollars === quick.dollars) return `${NAMES[quick.kind]} is the quickest, and ${priced.length === totals.length ? "no other option is cheaper" : "we don't know what every option costs"}.`;
   const saved = (quick.dollars - cheap.dollars).toFixed(2);
   const longer = sayMinutes(cheap.minutes - quick.minutes);
   return `${NAMES[cheap.kind]} saves ${quick.orMore ? "at least" : "about"} $${saved} and takes about ${longer} longer than ${NAMES[quick.kind].toLowerCase()}.`;

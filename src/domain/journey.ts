@@ -104,3 +104,20 @@ export function pickJourney(journeys: readonly Journey[], arrive: number): Journ
   const score = (j: Journey) => j.end - j.start + (arrive - j.end) / 2;
   return journeys.filter((j) => j.end <= arrive).reduce<Journey | null>((best, j) => (!best || score(j) < score(best) ? j : best), null);
 }
+
+export interface WayBack {
+  journey: Journey;
+  /** When the later trips leave, soonest first. */
+  later: number[];
+}
+
+/** The best trip from `leave` onwards. As above, waiting before it starts counts for half. */
+export function pickWayBack(journeys: readonly Journey[], leave: number): WayBack | null {
+  const possible = journeys.filter((j) => j.start >= leave);
+  const score = (j: Journey) => j.end - j.start + (j.start - leave) / 2;
+  const journey = possible.reduce<Journey | null>((best, j) => (!best || score(j) < score(best) ? j : best), null);
+  if (!journey) return null;
+  // Someone who can walk the whole way has no departure to catch.
+  const later = possible.filter((j) => j.start > journey.start && j.steps.some((step) => step.vehicle)).map((j) => j.start);
+  return { journey, later: [...new Set(later)].sort((a, b) => a - b) };
+}

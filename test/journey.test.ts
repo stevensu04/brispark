@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { pickJourney, readJourney, type ApiItinerary } from "../src/domain/journey.ts";
+import { pickJourney, pickWayBack, readJourney, type ApiItinerary } from "../src/domain/journey.ts";
 import { sayRoute, sayService } from "../src/lib/words.ts";
 
 // Real answers from Transitous for Wednesday 13 January 2027.
-const real: Record<"petrie" | "airport", ApiItinerary[]> = JSON.parse(readFileSync("test/fixtures/journeys.json", "utf8"));
+const real: Record<"petrie" | "airport" | "night", ApiItinerary[]> = JSON.parse(readFileSync("test/fixtures/journeys.json", "utf8"));
 const read = (itinerary: ApiItinerary) => readJourney(itinerary, "2027-01-13", "Petrie park 'n' ride", "South Bank");
 
 describe("reading a trip", () => {
@@ -54,5 +54,31 @@ describe("choosing a trip", () => {
   it("never picks one that arrives late", () => {
     expect(pickJourney(trips, 545)!.end).toBe(544);
     expect(pickJourney(trips, 500)).toBeNull();
+  });
+});
+
+describe("choosing the way back", () => {
+  const trips = real.petrie.map(read);
+  it("prefers an early start, but not one that is much slower", () => {
+    const back = pickWayBack(trips, 480)!;
+    expect(back.journey.start).toBe(484); // 8:04 am
+    expect(back.later.every((start, i, all) => start > (all[i - 1] ?? 484))).toBe(true);
+    const slow = { ...trips[0]!, end: trips[0]!.end + 40 };
+    expect(pickWayBack([slow, trips[1]!], 480)!.journey).toBe(trips[1]);
+  });
+  it("never picks one that has left", () => {
+    expect(pickWayBack(trips, 485)!.journey.start).toBeGreaterThanOrEqual(485);
+    expect(pickWayBack(trips, 1200)).toBeNull();
+  });
+  it("shows the first morning trip when nothing runs at night", () => {
+    // A real answer: from Fortitude Valley to Kallangur after 10 pm on Friday 15 January 2027.
+    const night = real.night.map((itinerary) => readJourney(itinerary, "2027-01-15", "Fortitude Valley", "Kallangur"));
+    const back = pickWayBack(night, 1320)!;
+    expect(back.journey.start).toBe(1440 + 374); // 6:14 am on Saturday
+    expect(back.later).toEqual([1440 + 404, 1440 + 434]);
+  });
+  it("has nothing later to catch when walking all the way", () => {
+    const walk = { ...trips[0]!, start: 480, end: 493, steps: trips[0]!.steps.slice(0, 1) };
+    expect(pickWayBack([walk], 480)).toEqual({ journey: walk, later: [] });
   });
 });

@@ -1,9 +1,10 @@
 import type { NoParking } from "../data/useComparison.ts";
 import type { Journey, Step } from "../domain/journey.ts";
+import type { Cost } from "../domain/cost.ts";
 import type { Parked } from "../domain/parking.ts";
 import type { Lot } from "../domain/types.ts";
 import type { Trip } from "./trip.ts";
-import { brisbaneNow, sayTime } from "./time.ts";
+import { brisbaneNow, sayMinutes, sayTime } from "./time.ts";
 
 export const NO_PARKING: Record<NoParking, string> = {
   "no-data": "We have no parking data here yet.",
@@ -17,6 +18,23 @@ export const NO_TIMETABLE = "There is no timetable for this date yet.";
 
 /** "9:19 am to 12:41 pm" */
 export const sayParked = ({ from, minutes }: Parked): string => `${sayTime(from)} to ${sayTime(from + minutes)}`;
+
+/** Why a long stay can cost so little. Without it, 60 cents for two hours looks like a mistake. */
+export const sayCharged = ({ minutes, until }: NonNullable<Cost["partly"]>): string =>
+  until === null
+    ? `The meter charges for ${sayMinutes(minutes)} of that time.`
+    : `The meter stops charging at ${sayTime(until)}, so you pay for ${sayMinutes(minutes)}.`;
+
+export const sayStreets = (n: number): string => (n === 1 ? "1 street" : `${n} streets`);
+
+/** A time that may be after midnight: "6:14 am the next day" */
+export const sayWhen = (minutes: number): string => `${sayTime(minutes)}${minutes >= 1440 ? " the next day" : ""}`;
+
+/** The end of the stay is at night, when few services run. */
+export function endsLate(trip: Trip): boolean {
+  const end = (trip.arrive + trip.stay) % 1440;
+  return end >= 22 * 60 || end < 5 * 60;
+}
 
 export function sayCapacity(lot: Lot): string {
   if (lot.capacity === null) return "Capacity unknown";
@@ -62,3 +80,7 @@ export function sayLeave(trip: Trip, leave: number): string {
   const when = `Leave by ${sayTime(leave)}${leave < 0 ? " the day before" : ""}`;
   return hasPassed(trip, leave) ? `${when}, which has passed` : when;
 }
+
+/** The same for a drive. Its length is for empty roads, so the time is the latest it could be. */
+export const sayDriveLeave = (trip: Trip, leave: number): string =>
+  hasPassed(trip, leave) ? sayLeave(trip, leave) : `${sayLeave(trip, leave)} if there is no traffic`;

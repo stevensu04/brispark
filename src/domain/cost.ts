@@ -9,6 +9,11 @@ export interface Cost {
   dollars: number;
   /** True for the free 15 minutes, which still need a number plate entered. */
   freeFifteen: boolean;
+  /**
+   * Set when the meter charges for only part of the stay: for how many minutes, and when it stops.
+   * `until` is null when charging starts again later, such as the next morning.
+   */
+  partly: { minutes: number; until: number | null } | null;
 }
 
 /**
@@ -17,8 +22,9 @@ export interface Cost {
  */
 export function parkingCost(zone: Zone, date: string, arrive: number, stay: number): Cost | null {
   if (!zone.paidHours) return null;
-  if (zone.freeFifteen && stay <= 15) return { dollars: 0, freeFifteen: true };
+  if (zone.freeFifteen && stay <= 15) return { dollars: 0, freeFifteen: true, partly: null };
   let total = 0;
+  const charged: { start: number; end: number }[] = [];
   for (let offset = 0; offset * DAY < arrive + stay; offset++) {
     const day = ((weekdayOf(date) + offset) % 7) as Weekday;
     const from = Math.max(arrive - offset * DAY, 0);
@@ -31,6 +37,7 @@ export function parkingCost(zone: Zone, date: string, arrive: number, stay: numb
       const start = Math.max(w.start, from);
       const end = Math.min(w.end, to);
       if (end <= start) continue;
+      charged.push({ start: start + offset * DAY, end: end + offset * DAY });
       const daytime = weekend ? 0 : Math.max(0, Math.min(end, EVENING) - start);
       weekdayPart += daytime;
       offPeakPart += end - start - daytime;
@@ -40,5 +47,9 @@ export function parkingCost(zone: Zone, date: string, arrive: number, stay: numb
     const offPeakCost = (offPeakPart / 60) * (zone.rates.offPeak ?? 0);
     total += daytimeCost + (weekend ? Math.min(offPeakCost, zone.caps.weekend ?? Infinity) : offPeakCost);
   }
-  return { dollars: Math.round(total * 100) / 100, freeFifteen: false };
+  const minutes = charged.reduce((sum, span) => sum + span.end - span.start, 0);
+  const until = Math.max(...charged.map((span) => span.end));
+  // One stretch from the moment of parking, even if its price changes on the way.
+  const once = minutes > 0 && until - arrive === minutes;
+  return { dollars: Math.round(total * 100) / 100, freeFifteen: false, partly: minutes < stay ? { minutes, until: once ? until : null } : null };
 }

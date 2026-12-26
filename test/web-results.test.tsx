@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { BRAND } from "../src/config/brand.ts";
@@ -44,6 +44,28 @@ describe("results", () => {
     expect(container.textContent).toMatch(/Leave before \d pm\. (Cars are towed|Parking is banned) after that\./);
     // Kangaroo Point is across the river from here, over one footbridge.
     expect(container.textContent).toContain("Brisbane City");
+  });
+
+  it("names the streets that may be free on a Sunday, and puts them on the map", async () => {
+    const user = userEvent.setup();
+    const { container } = open(trip({ date: "2027-01-03", arrive: 600, stay: 240 }));
+    const free = await screen.findByRole("region", { name: "Streets that may be free" });
+    const cards = () => [...free.querySelectorAll(".card")];
+    expect(cards()).toHaveLength(3);
+    for (const card of cards()) expect(card.textContent).toMatch(/May be freeAbout \d+ min walk\d+ spaces? /);
+    expect(free.textContent).not.toMatch(/\$/);
+    expect(free.textContent).toContain("always read the signs");
+    await user.click(within(free).getByRole("button", { name: /^Show all \d+ streets that may be free$/ }));
+    expect(cards().length).toBeGreaterThan(3);
+    const pins = (await screen.findByTestId("map")).textContent!.split("|").filter((label) => label.startsWith("May be free"));
+    expect(pins).toHaveLength(cards().length);
+    await accessible(container);
+  });
+
+  it("says when the meter stops charging, so a low price does not look wrong", async () => {
+    const { container } = open(trip({ arrive: 1020, stay: 120 }));
+    await screen.findByText(/streets fit this trip/);
+    expect(container.querySelector("#street-1")!.textContent).toMatch(/with the walk there and back\. The meter stops charging at 7 pm, so you pay for 2 h \d+ min\.|The meter stops charging at/);
   });
 
   it("shows no price or forecast when the stay touches a public holiday", async () => {

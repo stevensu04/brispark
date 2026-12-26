@@ -10,7 +10,7 @@ export interface Place {
 
 const WRITTEN_OUT: Record<string, string> = {
   st: "street", rd: "road", ave: "avenue", av: "avenue", dr: "drive", tce: "terrace", pde: "parade", cres: "crescent", hwy: "highway", ln: "lane",
-  pl: "place", mt: "mount", uni: "university", stn: "station", southbank: "south bank",
+  pl: "place", mt: "mount", uni: "university", stn: "station", hosp: "hospital", qld: "queensland", ctr: "centre", center: "centre", southbank: "south bank",
 };
 
 /** The words to compare: "Mt. Coot-tha" and "mount coot tha" give the same ones, and so do "The Gabba" and "gabba". */
@@ -22,7 +22,10 @@ export const wordsOf = (text: string): string[] =>
     .filter((word) => word !== "" && word !== "the")
     .flatMap((word) => (WRITTEN_OUT[word] ?? word).split(" "));
 
-/** Places people call by a short name that the map does not have. */
+/**
+ * Places people look for by a name the search service does not know, or ranks too low to show: a nickname,
+ * a word such as "museum", or a name with "South Bank" after it, which finds only things called South Bank.
+ */
 const KNOWN: (Place & { also: string[] })[] = [
   { name: "UQ St Lucia", detail: "St Lucia, City of Brisbane", point: [-27.4975, 153.0137], also: ["uq", "university of queensland"] },
   { name: "QUT Gardens Point", detail: "Brisbane City, City of Brisbane", point: [-27.4772, 153.0284], also: ["qut"] },
@@ -32,6 +35,19 @@ const KNOWN: (Place & { also: string[] })[] = [
   { name: "Fortitude Valley", detail: "City of Brisbane", point: [-27.4562, 153.0358], also: ["valley"] },
   { name: "PA Hospital", detail: "Woolloongabba, City of Brisbane", point: [-27.5001, 153.0293], also: ["pa", "princess alexandra hospital"] },
   { name: "Royal Brisbane and Women’s Hospital", detail: "Herston, City of Brisbane", point: [-27.4458, 153.0261], also: ["rbwh", "royal brisbane hospital"] },
+  { name: "Mater Hospital Brisbane", detail: "South Brisbane, City of Brisbane", point: [-27.4849, 153.0266], also: ["mater", "mater hospital"] },
+  { name: "Queensland Children’s Hospital", detail: "South Brisbane, City of Brisbane", point: [-27.4838, 153.0258], also: ["childrens hospital"] },
+  { name: "The Wesley Hospital", detail: "Auchenflower, City of Brisbane", point: [-27.4791, 152.9978], also: ["wesley"] },
+  { name: "Queensland Museum", detail: "South Bank, South Brisbane", point: [-27.4723, 153.0175], also: ["museum"] },
+  { name: "Queensland Art Gallery", detail: "South Bank, South Brisbane", point: [-27.4721, 153.0178], also: ["art gallery"] },
+  { name: "Gallery of Modern Art", detail: "South Bank, South Brisbane", point: [-27.4706, 153.0165], also: ["goma"] },
+  { name: "State Library of Queensland", detail: "South Bank, South Brisbane", point: [-27.4717, 153.0181], also: ["state library"] },
+  { name: "QPAC", detail: "South Bank, South Brisbane", point: [-27.4739, 153.0195], also: ["queensland performing arts centre"] },
+  { name: "Brisbane Convention and Exhibition Centre", detail: "South Bank, South Brisbane", point: [-27.4767, 153.0201], also: ["convention centre", "bcec"] },
+  { name: "Brisbane Showgrounds", detail: "Bowen Hills, City of Brisbane", point: [-27.4507, 153.029], also: ["ekka", "showgrounds"] },
+  { name: "Brisbane Airport, Domestic Terminal", detail: "City of Brisbane", point: [-27.3864, 153.1185], also: ["airport", "brisbane airport", "domestic airport"] },
+  { name: "Brisbane Airport, International Terminal", detail: "City of Brisbane", point: [-27.4029, 153.1088], also: ["airport", "brisbane airport", "international airport"] },
+  { name: "Westfield Mt Gravatt", detail: "Upper Mount Gravatt, City of Brisbane", point: [-27.5625, 153.0796], also: ["garden city"] },
   { name: "Indooroopilly Shopping Centre", detail: "Indooroopilly, City of Brisbane", point: [-27.4977, 152.9725], also: ["indro", "indro shopping centre", "westfield indooroopilly"] },
 ];
 
@@ -50,6 +66,11 @@ function fit(typed: string[], place: Place & { also?: string[] }): number {
 
 /** Whether the text is the place's whole name, so it can be chosen without asking. */
 export const isNameOf = (text: string, place: Place): boolean => fit(wordsOf(text), KNOWN.find((k) => k.name === place.name) ?? place) === 0;
+
+/** One place found twice. Our own list may describe its suburb in other words, so there the distance decides. */
+const isSame = (listed: Place, place: Place): boolean =>
+  wordsOf(listed.name).join(" ") === wordsOf(place.name).join(" ") &&
+  (listed.detail === place.detail || (KNOWN.some((known) => known.name === listed.name) && metresBetween(listed.point, place.point) < 1000));
 
 /** Every street with a council meter, at the meter nearest the middle of it. */
 export function meterStreets(zones: Zone[]): Place[] {
@@ -86,12 +107,9 @@ export function pickPlaces(text: string, found: Place[], streets: Place[]): Plac
     const street = /^\d/.test(typed[0]!) && typed.length > 1 ? fitting(typed.slice(1), [...streets, ...found]) : [];
     best = [...street, ...found];
   }
-  const seen = new Set<string>();
-  return best
-    .filter(({ name, detail }) => {
-      const key = `${wordsOf(name).join(" ")}|${detail}`;
-      return !seen.has(key) && seen.add(key);
-    })
+  const chosen: Place[] = [];
+  for (const place of best) if (!chosen.some((other) => isSame(other, place))) chosen.push(place);
+  return chosen
     .slice(0, 5)
     .map(({ name, detail, point }) => ({ name, detail, point }));
 }

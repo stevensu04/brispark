@@ -14,6 +14,8 @@ export const network = {
   /** How the trip planner behaves, and what it was asked. */
   planner: "ok" as "ok" | "down" | "no-timetable" | "no-service",
   asked: [] as URL[],
+  /** Minutes from the end of the stay until the first service back. Null means there is none. */
+  wait: 10 as number | null,
   /** Requests sent to BrisPulse to wake it. */
   woken: [] as string[],
 };
@@ -30,14 +32,26 @@ function planner(url: URL): Response {
   if (network.planner === "no-timetable") {
     return Response.json({ error: "query time 2027-03-23 23:30 is outside of loaded timetable window [2026-11-22 00:00, 2027-03-13 00:00[" }, { status: 400 });
   }
-  return Response.json({ direct: [], itineraries: network.planner === "ok" ? journeys.petrie : [] });
+  const time = Date.parse(url.searchParams.get("time")!);
+  if (url.searchParams.get("arriveBy") === "false") {
+    return Response.json({ direct: [], itineraries: network.wait === null ? [] : moved(time + network.wait * 60_000 - Date.parse(journeys.petrie[0].startTime)) });
+  }
+  // The kept trips are for 13 January. Another day gets the same timetable.
+  const days = Math.floor((time + 10 * HOUR) / (24 * HOUR)) - Date.parse("2027-01-13") / (24 * HOUR);
+  return Response.json({ direct: [], itineraries: network.planner === "ok" ? moved(days * 24 * HOUR) : [] });
 }
+
+const HOUR = 3_600_000;
+/** The kept trips, this many milliseconds later. */
+const moved = (by: number) =>
+  JSON.parse(JSON.stringify(journeys.petrie), (key, value) => (/^(start|end)Time$/.test(key) ? new Date(Date.parse(value) + by).toISOString() : value));
 
 beforeEach(() => {
   network.offline = false;
   network.places = [];
   network.planner = "ok";
   network.asked = [];
+  network.wait = 10;
   network.woken = [];
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   vi.stubGlobal("scrollTo", vi.fn());

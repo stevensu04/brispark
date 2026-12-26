@@ -10,7 +10,9 @@ export type ParkingCheck =
   | { status: "public-holiday"; name: string }
   | { status: "banned"; towAway: boolean }
   | { status: "too-long"; limitMinutes: number }
-  /** No charge at arrival. It may be free, but only the signs can say. */
+  /** No charge at any time in the stay. It may be free, but only the signs can say. */
+  | { status: "not-charging" }
+  /** No charge at arrival, but it starts during the stay. The forecast says nothing about that time. */
   | { status: "outside-hours" }
   | { status: "no-forecast" };
 
@@ -55,6 +57,7 @@ export function checkParking(
   if (stayTouches(zone.restrictions.windows, weekday, arrive, stay)) {
     return { status: "banned", towAway: zone.restrictions.towAway };
   }
+  if (!stayTouches(zone.paidHours, weekday, arrive, stay)) return { status: "not-charging" };
   if (!stayTouches(zone.paidHours, weekday, arrive, 1)) return { status: "outside-hours" };
   if (stay > zone.maxStayMinutes) return { status: "too-long", limitMinutes: zone.maxStayMinutes };
 

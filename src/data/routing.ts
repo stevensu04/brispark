@@ -1,10 +1,11 @@
 import type { Point } from "../domain/geo.ts";
 import { readJourney, type ApiItinerary, type Journey } from "../domain/journey.ts";
-import { toClock } from "../lib/time.ts";
+import { atMinutes } from "../lib/time.ts";
 
 /**
  * Trip times from Transitous, a free service run by volunteers. Its rules are to stay light:
- * a comparison makes four requests, each answer is kept, and a refusal is retried only once.
+ * a comparison makes four requests and the way back one more, each answer is kept, and a refusal is
+ * retried only once.
  * https://transitous.org/api/
  */
 export const API = "https://api.transitous.org/api";
@@ -50,24 +51,32 @@ export async function driveMinutes(from: Point, to: readonly Point[]): Promise<(
   return to.map((_, i) => (rows[i]?.duration === undefined ? null : Math.max(1, Math.round(rows[i].duration / 60))));
 }
 
+/** The longest walk we accept before the first service and after the last one. */
+export const LONGEST_WALK_MINUTES = 20;
+
+interface Place {
+  name: string;
+  point: Point;
+}
+
 /** Trips that arrive by the given time, including walking all the way if that is reasonable. */
-export async function planJourneys(
-  from: { name: string; point: Point },
-  to: { name: string; point: Point },
-  date: string,
-  arrive: number,
-): Promise<Journey[]> {
+export const planJourneys = (from: Place, to: Place, date: string, arrive: number): Promise<Journey[]> => plan(from, to, date, arrive, true);
+
+/** Trips that leave at the given time or later. When nothing runs at night, these are the first ones the next morning. */
+export const planJourneysAfter = (from: Place, to: Place, date: string, leave: number): Promise<Journey[]> => plan(from, to, date, leave, false);
+
+async function plan(from: Place, to: Place, date: string, minutes: number, arriveBy: boolean): Promise<Journey[]> {
   const answer = await ask<{ itineraries: ApiItinerary[]; direct: ApiItinerary[] }>("v6/plan", {
     fromPlace: from.point.join(","),
     toPlace: to.point.join(","),
-    time: new Date(`${date}T${toClock(arrive)}:00+10:00`).toISOString(),
-    arriveBy: "true",
+    time: atMinutes(date, minutes).toISOString(),
+    arriveBy: String(arriveBy),
     directModes: "WALK",
     numItineraries: "3",
     // Leaves out the map lines and turn-by-turn directions, which are 95% of the answer.
     detailedLegs: "false",
-    maxPreTransitTime: "1200",
-    maxPostTransitTime: "1200",
+    maxPreTransitTime: String(LONGEST_WALK_MINUTES * 60),
+    maxPostTransitTime: String(LONGEST_WALK_MINUTES * 60),
   });
   return [...answer.direct, ...answer.itineraries].map((itinerary) => readJourney(itinerary, date, from.name, to.name));
 }

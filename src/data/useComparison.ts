@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { checkedNear } from "../domain/checked.ts";
 import type { Point } from "../domain/geo.ts";
 import { holidayDuring } from "../domain/holidays.ts";
-import { pickJourney, type Journey } from "../domain/journey.ts";
+import { pickJourney, pickWayBack, type Journey, type WayBack } from "../domain/journey.ts";
 import { findNearby } from "../domain/nearby.ts";
 import { centreOf, lotsToTry, parkTarget, rideFrom, rideMinutes, shortlist, type ParkTarget, type Ride } from "../domain/options.ts";
 import type { Lot } from "../domain/types.ts";
 import type { TripFrom } from "../lib/trip.ts";
 import { loadLots } from "./council.ts";
-import { driveMinutes, NoTimetable, planJourneys } from "./routing.ts";
+import { driveMinutes, NoTimetable, planJourneys, planJourneysAfter } from "./routing.ts";
 import { useCouncil } from "./useCouncil.ts";
 
 export type Load<T> = { status: "loading" } | { status: "failed" } | { status: "no-timetable" } | { status: "ready"; value: T };
@@ -56,6 +56,17 @@ async function loadRides(trip: TripFrom, sites: Drives["sites"]): Promise<Ride[]
   return rides.filter((ride) => ride !== null).sort((a, b) => rideMinutes(a) - rideMinutes(b));
 }
 
+/** The trip back once the stay is over: to the starting point, or to the car park where the car is. */
+export function useWayBack(trip: TripFrom, lot?: Lot): { back: Load<WayBack | null>; retry: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const back = useLoad(`${lot?.id}|${attempt}`, async () => {
+    const leave = trip.arrive + trip.stay;
+    const to = lot ? { name: lot.name, point: centreOf(lot) } : trip.from;
+    return pickWayBack(await planJourneysAfter({ name: trip.name, point: trip.to }, to, trip.date, leave), leave);
+  });
+  return { back, retry: () => setAttempt((n) => n + 1) };
+}
+
 /** Runs a request whenever `key` changes. A null key means it cannot start yet. */
 function useLoad<T>(key: string | null, run: () => Promise<T>): Load<T> {
   const [state, setState] = useState<{ key: string | null; load: Load<T> }>({ key, load: { status: "loading" } });
@@ -85,7 +96,7 @@ export function useComparison(trip: TripFrom): Comparison {
     const { river, zones, manifest, day } = council.council;
     const sites = checkedNear(river, trip.to);
     const nearby = findNearby(river, zones, manifest.forecast.zones, day, trip.to, trip.date, trip.arrive, trip.stay);
-    const target = parkTarget(nearby.suggestions, sites, trip);
+    const target = parkTarget(nearby.suggestions, sites, nearby.maybeFree, trip);
     if (target) return { status: "ready", value: target };
     if (nearby.total === 0 && sites.length === 0) return { status: "ready", value: "no-data" };
     if (holidayDuring(trip.date, trip.arrive, trip.stay)) return { status: "ready", value: "holiday" };

@@ -10,6 +10,9 @@ export function brisbaneNow(now = Date.now()): { date: string; minutes: number }
 export const addDays = (date: string, days: number): string =>
   new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
+/** A moment in Brisbane, in minutes from midnight on `date`. The minutes may run into the next day. */
+export const atMinutes = (date: string, minutes: number): Date => new Date(Date.parse(`${date}T00:00:00+10:00`) + minutes * 60_000);
+
 /** The first ordinary working day after `date`: used for the example trips. */
 export function nextWorkday(date: string): string {
   let next = addDays(date, 1);

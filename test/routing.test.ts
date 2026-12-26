@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { driveMinutes, NoTimetable, planJourneys } from "../src/data/routing.ts";
+import { driveMinutes, NoTimetable, planJourneys, planJourneysAfter } from "../src/data/routing.ts";
 import { readTrip, tripLink, type Trip } from "../src/lib/trip.ts";
 
 let replies: Response[];
@@ -22,6 +22,12 @@ describe("the trip planner", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]!.searchParams.get("time")).toBe("2027-01-12T23:30:00.000Z");
     expect(asked[0]!.searchParams.get("arriveBy")).toBe("true");
+  });
+  it("asks for a departure when going back, also after midnight", async () => {
+    replies = [Response.json({ direct: [], itineraries: [] })];
+    await planJourneysAfter({ name: "B", point: [-27.47, 153.02] }, { name: "A", point: [-27.1, 153] }, "2027-01-13", 1470);
+    expect(asked[0]!.searchParams.get("time")).toBe("2027-01-13T14:30:00.000Z"); // 12:30 am on the 14th
+    expect(asked[0]!.searchParams.get("arriveBy")).toBe("false");
   });
   it("gives null, not zero, for a place no road reaches", async () => {
     replies = [Response.json([{ duration: 389 }, {}])];
