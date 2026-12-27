@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { driveMinutes, NoTimetable, planJourneys, planJourneysAfter } from "../src/data/routing.ts";
+import { drivesFrom, NoTimetable, planJourneys, planJourneysAfter } from "../src/data/routing.ts";
 import { readTrip, tripLink, type Trip } from "../src/lib/trip.ts";
 
 let replies: Response[];
@@ -30,8 +30,14 @@ describe("the trip planner", () => {
     expect(asked[0]!.searchParams.get("arriveBy")).toBe("false");
   });
   it("gives null, not zero, for a place no road reaches", async () => {
-    replies = [Response.json([{ duration: 389 }, {}])];
-    expect(await driveMinutes([-27.2, 153], [[-27.3, 153], [-27.4, 153.4]])).toEqual([6, null]);
+    replies = [Response.json([{ duration: 389, distance: 12_500 }, {}])];
+    expect(await drivesFrom([-27.2, 153], [[-27.3, 153], [-27.4, 153.4]])).toEqual([{ minutes: 6, km: 12.5 }, null]);
+    expect(asked[0]!.searchParams.get("withDistance")).toBe("true");
+  });
+  it("estimates the distance when the answer has none, so fuel is never free by mistake", async () => {
+    replies = [Response.json([{ duration: 389 }])];
+    const [drive] = await drivesFrom([-27.21, 153], [[-27.31, 153]]);
+    expect(drive!.km).toBeCloseTo(13.36, 1); // 11.1 km in a straight line
   });
   it("waits and tries once more when told to slow down, then gives up", async () => {
     vi.useFakeTimers();

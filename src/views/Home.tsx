@@ -16,7 +16,7 @@ export function Home({ brokenLink }: { brokenLink: boolean }) {
     <div className="stack">
       <div className="intro">
         <h1>{BRAND.tagline}</h1>
-        <p className="secondary">Compare parking near your destination, park &amp; ride, and public transport: how long each takes and what it costs.</p>
+        <p className="secondary">Park near your destination, leave your car at a station (park &amp; ride), or take public transport all the way? See how long each takes, what it costs, and which one we suggest.</p>
       </div>
       {brokenLink && (
         <p className="notice" role="alert">

@@ -531,6 +531,15 @@ td {
   font-weight: 600;
   line-height: 1.4;
 }
+.answer {
+  display: grid;
+  gap: 8px;
+  max-width: 42rem;
+}
+.what {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
 .back,
 .out {
   display: inline-flex;
@@ -556,6 +565,7 @@ td {
 .option-head {
   display: flex;
   flex-wrap: wrap;
+  align-content: start;
   align-items: center;
   gap: 4px 8px;
 }
@@ -566,6 +576,10 @@ td {
   color: var(--accent);
   font-size: 0.875rem;
   font-weight: 600;
+}
+.badge-pick {
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 .option dl {
   display: grid;

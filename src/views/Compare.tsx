@@ -7,10 +7,10 @@ import type { Pin } from "../components/TripMap.tsx";
 import { TripPage } from "../components/TripPage.tsx";
 import { useComparison, type Comparison } from "../data/useComparison.ts";
 import { liveSteps } from "../domain/brispulse.ts";
-import { centreOf, badges, headline, parkMinutes, rideMinutes, type ParkTarget, type Total } from "../domain/options.ts";
+import { answer, badges, centreOf, FUEL_PER_KM, fuelFor, headline, HOUR_WORTH, parkDollars, parkMinutes, rideMinutes, type Answer, type Drive, type ParkTarget, type Total } from "../domain/options.ts";
 import type { Journey } from "../domain/journey.ts";
 import type { Theme } from "../lib/theme.ts";
-import { sayMinutes, sayMoney } from "../lib/time.ts";
+import { sayDollars, sayMinutes, sayMoney } from "../lib/time.ts";
 import { tripLink, type Option, type TripFrom } from "../lib/trip.ts";
 import { NO_PARKING, NO_TIMES, NO_TIMETABLE, endsLate, hasPassed, leavesSoon, sayCapacity, sayCharged, sayDriveLeave, sayLeave, sayRoute, sayStreets } from "../lib/words.ts";
 
@@ -34,30 +34,34 @@ type Card = { state: "loading" } | { state: "none"; why: string } | { state: "fa
 const Sub = ({ children }: { children: ReactNode }) => <span className="small secondary sub">{children}</span>;
 
 const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
-const returnFare = (oneWay: number | null) => (oneWay === null ? null : oneWay * 2);
+const returnFare = (oneWay: number | null, fuel = 0) => (oneWay === null ? null : oneWay * 2 + fuel);
+const sayFuel = (fuel: number) => `Fuel about ${sayDollars(fuel)}, there and back`;
 
-function Fare({ oneWay }: { oneWay: number | null }) {
-  if (oneWay === null) return <>Fare not included</>;
+/** `fuel` is for the drive to a park & ride site. */
+function Fare({ oneWay, fuel = 0 }: { oneWay: number | null; fuel?: number }) {
+  if (oneWay === null) return <>Fare not included{fuel > 0 && <Sub>{sayFuel(fuel)}</Sub>}</>;
+  if (fuel > 0) return <>About {sayDollars(oneWay * 2 + fuel)}<Sub>{sayFuel(fuel)}</Sub><Sub>Fares {sayMoney(oneWay * 2)}</Sub></>;
   if (oneWay === 0) return <>Free</>;
-  return (
-    <>
-      {sayMoney(oneWay * 2)}
-      <Sub>Fares there and back</Sub>
-    </>
-  );
+  return <>{sayMoney(oneWay * 2)}<Sub>Fares there and back</Sub></>;
 }
 
-function ParkCost({ target }: { target: ParkTarget }) {
-  if (target.dollars === null) return <>May be free<Sub>The meters do not charge then. Check the signs</Sub></>;
+function sayParking({ dollars, prices, kind, parked, partly }: ParkTarget): string {
+  if (dollars === null) return "Parking may be free: the meters do not charge then. Check the signs";
+  if (prices.length) return `Parking: ${prices.map((price) => `${price.who} ${sayMoney(price.dollars)}`).join(", ")}`;
+  if (kind !== "Forecast") return dollars === 0 ? "Parking is free" : `Parking ${sayMoney(dollars)}`;
+  return `Parking about ${sayMoney(dollars)} for ${sayMinutes(parked.minutes)}. ${partly ? `${sayCharged(partly)} ` : ""}Confirm at the meter`;
+}
+
+/** Without a drive there is no fuel to add, so the price is for parking alone. */
+function ParkCost({ target, drive }: { target: ParkTarget; drive: Drive | null }) {
+  const from = target.dollars === null || target.prices.length > 0;
+  const parking = target.dollars === null ? "May be free" : target.dollars === 0 ? "Free" : `${from ? "From" : "About"} ${sayMoney(target.dollars)}`;
   return (
     <>
-      {target.dollars === 0 ? "Free" : `${target.prices.length ? "From" : "About"} ${sayMoney(target.dollars)}`}
-      <Sub>
-        {target.kind === "Forecast"
-          ? `${sayMinutes(target.parked.minutes)} parked. ${target.partly ? `${sayCharged(target.partly)} ` : ""}Confirm at the meter`
-          : target.prices.map((price) => `${price.who} ${sayMoney(price.dollars)}`).join(", ") || "Parking"}
-      </Sub>
-      {target.maybeFree > 0 && target.dollars > 0 && <Sub>Parking on {sayStreets(target.maybeFree)} nearby may be free: see the details</Sub>}
+      {drive ? `${from ? "From" : "About"} ${sayDollars(parkDollars(target, drive.km))}` : parking}
+      <Sub>{drive ? sayFuel(fuelFor(drive.km)) : "Fuel not included"}</Sub>
+      <Sub>{sayParking(target)}</Sub>
+      {target.maybeFree > 0 && !!target.dollars && <Sub>Parking on {sayStreets(target.maybeFree)} nearby may be free: see the details</Sub>}
     </>
   );
 }
@@ -73,7 +77,7 @@ function parkCard(trip: TripFrom, { park, drives }: Comparison): Card {
       state: "facts",
       facts: {
         how: NO_PARKING[park.value as keyof typeof NO_PARKING],
-        time: drive === null ? noDrive : <>{sayMinutes(drive)} drive<Sub>Parking and walking not included</Sub></>,
+        time: drive === null ? noDrive : <>{sayMinutes(drive.minutes)} drive<Sub>Parking and walking not included</Sub></>,
         cost: "Unknown",
         walking: "Unknown",
         parking: "Unknown",
@@ -88,11 +92,11 @@ function parkCard(trip: TripFrom, { park, drives }: Comparison): Card {
       time:
         drive === null ? noDrive : (
           <>
-            {sayMinutes(parkMinutes(target, drive))}
-            <Sub>{sayDriveLeave(trip, trip.arrive - parkMinutes(target, drive))}</Sub>
+            {sayMinutes(parkMinutes(target, drive.minutes))}
+            <Sub>{sayDriveLeave(trip, trip.arrive - parkMinutes(target, drive.minutes))}</Sub>
           </>
         ),
-      cost: <ParkCost target={target} />,
+      cost: <ParkCost target={target} drive={drive} />,
       walking: target.walkVaries ? <>Allow {target.walk} min<Sub>Depends on the zone</Sub></> : target.walk === 0 ? "None" : `About ${target.walk} min`,
       parking: target.ease ? <EaseLabel ease={target.ease} /> : <>Unknown<Sub>{target.kind === "Checked" ? "No forecast for this site" : "No forecast when meters are off"}</Sub></>,
       data: target.kind,
@@ -117,9 +121,9 @@ function rideCard(trip: TripFrom, { drives, rides }: Comparison): Card {
   return {
     state: "facts",
     facts: {
-      how: `Drive ${sayMinutes(ride.drive)} to ${ride.lot.name}, then ${lowerFirst(sayRoute(ride.journey))}`,
+      how: `Drive ${sayMinutes(ride.drive)} and leave your car at ${ride.lot.name}, then ${lowerFirst(sayRoute(ride.journey))}`,
       time: <>{sayMinutes(rideMinutes(ride))}<Sub>{sayDriveLeave(trip, ride.leave)}</Sub></>,
-      cost: <Fare oneWay={ride.journey.fare} />,
+      cost: <Fare oneWay={ride.journey.fare} fuel={fuelFor(ride.km)} />,
       walking: `About ${ride.journey.walk} min`,
       parking: <>No live count<Sub>{sayCapacity(ride.lot)}</Sub></>,
       data: "Location only",
@@ -148,13 +152,22 @@ function transitCard(trip: TripFrom, { transit }: Comparison): Card {
 /** Only options with a real time are compared. */
 function totalsOf({ park, drives, rides, transit }: Comparison): Total[] {
   const totals: Total[] = [];
-  if (park.status === "ready" && typeof park.value === "object" && drives.status === "ready" && drives.value.target !== null) {
-    totals.push({ kind: "park", minutes: parkMinutes(park.value, drives.value.target), dollars: park.value.dollars, orMore: park.value.prices.length > 0 });
+  const target = park.status === "ready" && typeof park.value === "object" ? park.value : null;
+  const drive = drives.status === "ready" ? drives.value.target : null;
+  if (target && drive) {
+    totals.push({
+      kind: "park",
+      minutes: parkMinutes(target, drive.minutes),
+      dollars: parkDollars(target, drive.km),
+      orMore: target.prices.length > 0,
+      maybeFree: target.dollars === null,
+      drive: drive.minutes,
+    });
   }
   const ride = rides.status === "ready" ? rides.value[0] : null;
-  if (ride) totals.push({ kind: "ride", minutes: rideMinutes(ride), dollars: returnFare(ride.journey.fare) });
+  if (ride) totals.push({ kind: "ride", minutes: rideMinutes(ride), dollars: returnFare(ride.journey.fare, fuelFor(ride.km)), drive: ride.drive });
   const journey = transit.status === "ready" ? transit.value : null;
-  if (journey) totals.push({ kind: "transit", minutes: journey.end - journey.start, dollars: returnFare(journey.fare) });
+  if (journey) totals.push({ kind: "transit", minutes: journey.end - journey.start, dollars: returnFare(journey.fare), onFoot: !journey.steps.some((step) => step.vehicle) });
   return totals;
 }
 
@@ -193,6 +206,8 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
     ...(transit.status === "ready" && transit.value ? [transit.value.start] : []),
   ];
   const late = settled && leaves.some((leave) => hasPassed(trip, leave));
+  // Not when it is too late for one of them: it could be the one we suggest.
+  const suggested = late ? null : answer(totals, complete);
   const pins: Pin[] = [
     ...(target ? [{ label: `Park nearby: ${target.name}`, text: "P", point: target.point, card: "option-park" }] : []),
     ...(ride ? [{ label: `Park & ride: ${ride.lot.name}`, text: "R", point: centreOf(ride.lot), card: "option-ride" }] : []),
@@ -200,9 +215,15 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
 
   return (
     <>
-      <p role="status" className="headline">
-        {settled ? (headline(totals, complete) ?? "There is not enough information to compare these options.") : "Comparing your options…"}
-      </p>
+      <div role="status" className="answer">
+        {suggested ? (
+          <Suggested answer={suggested} />
+        ) : (
+          <p className="headline">
+            {settled ? (headline(totals, complete) ?? "There is not enough information to compare these options.") : "Comparing your options…"}
+          </p>
+        )}
+      </div>
       {late && <p className="notice">Some options needed an earlier start. Use Change trip to choose a later arrival time.</p>}
       {settled && endsLate(trip) && (ride || (transit.status === "ready" && transit.value)) && (
         <p className="notice">You leave late, when few services run. Check the way back in the details before you choose public transport or park &amp; ride.</p>
@@ -214,17 +235,32 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
       )}
       <div className="compare">
         {(["park", "ride", "transit"] as const).map((option) => (
-          <OptionCard key={option} option={option} card={cards[option]} tags={tags[option]} link={tripLink(trip, option)} live={live[option]} />
+          <OptionCard key={option} option={option} card={cards[option]} tags={tags[option]} suggested={suggested?.pick === option} link={tripLink(trip, option)} live={live[option]} />
         ))}
       </div>
       <p className="small secondary measure">
         <strong>Check before you drive. Always follow the street signs.</strong> Drive times don&rsquo;t include traffic, and allow 5
-        minutes to park. Parking prices and limits cover your stay plus the walk there and back. Fuel and tolls are not included. Public transport times come from the timetable. BrisPulse, our
+        minutes to park. Parking prices and limits cover your stay plus the walk there and back. Fuel is our estimate for an average car, and tolls are not included. Public transport times come from the timetable. BrisPulse, our
         companion site, shows where services are right now, and may take a minute to wake up.
       </p>
       <Suspense fallback={<div className="map" />}>
         <TripMap to={trip.to} name={trip.name} from={trip.from} pins={pins} theme={theme} />
       </Suspense>
+    </>
+  );
+}
+
+function Suggested({ answer: { what, why, traffic } }: { answer: Answer }) {
+  return (
+    <>
+      <p className="headline what">{what}</p>
+      <p>
+        {why} {traffic}
+      </p>
+      <p className="small secondary">
+        This counts an hour of your time as {sayDollars(HOUR_WORTH)}, and fuel as {Math.round(FUEL_PER_KM * 100)} cents a km.{" "}
+        <a href="#/about">How we compare</a>
+      </p>
     </>
   );
 }
@@ -249,16 +285,18 @@ interface CardProps {
   option: Option;
   card: Card;
   tags: string[];
+  suggested: boolean;
   link: string;
   live: ReactNode;
 }
 
-function OptionCard({ option, card, tags, link, live }: CardProps) {
+function OptionCard({ option, card, tags, suggested, link, live }: CardProps) {
   const name = OPTION_NAMES[option];
   return (
     <section className="card option" id={`option-${option}`} tabIndex={-1} aria-labelledby={`${option}-name`} aria-busy={card.state === "loading"}>
       <div className="option-head">
         <h2 id={`${option}-name`}>{name}</h2>
+        {suggested && <span className="badge badge-pick">Suggested</span>}
         {tags.map((tag) => (
           <span key={tag} className="badge">
             {tag}

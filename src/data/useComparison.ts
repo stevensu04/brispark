@@ -4,11 +4,11 @@ import type { Point } from "../domain/geo.ts";
 import { holidayDuring } from "../domain/holidays.ts";
 import { pickJourney, pickWayBack, type Journey, type WayBack } from "../domain/journey.ts";
 import { findNearby } from "../domain/nearby.ts";
-import { centreOf, lotsToTry, parkTarget, rideFrom, rideMinutes, shortlist, type ParkTarget, type Ride } from "../domain/options.ts";
+import { centreOf, lotsToTry, parkTarget, rideFrom, rideMinutes, shortlist, type Drive, type ParkTarget, type Ride, type Site } from "../domain/options.ts";
 import type { Lot } from "../domain/types.ts";
 import type { TripFrom } from "../lib/trip.ts";
 import { loadLots } from "./council.ts";
-import { driveMinutes, NoTimetable, planJourneys, planJourneysAfter } from "./routing.ts";
+import { drivesFrom, NoTimetable, planJourneys, planJourneysAfter } from "./routing.ts";
 import { useCouncil } from "./useCouncil.ts";
 
 export type Load<T> = { status: "loading" } | { status: "failed" } | { status: "no-timetable" } | { status: "ready"; value: T };
@@ -17,11 +17,11 @@ export type Load<T> = { status: "loading" } | { status: "failed" } | { status: "
 export type NoParking = "no-data" | "holiday" | "no-forecast" | "nothing-fits";
 
 interface Drives {
-  /** Minutes to the destination itself. Null when no road goes there. */
-  whole: number | null;
-  /** Minutes to the parking we suggest near it. */
-  target: number | null;
-  sites: { lot: Lot; drive: number }[];
+  /** To the destination itself. Null when no road goes there. */
+  whole: Drive | null;
+  /** To the parking we suggest near it. */
+  target: Drive | null;
+  sites: Site[];
 }
 
 export interface Comparison {
@@ -36,8 +36,8 @@ export interface Comparison {
 async function loadDrives(trip: TripFrom, target: Point | null): Promise<Drives> {
   const lots = lotsToTry(await loadLots(), trip.from.point, trip.to);
   // One request answers every drive: to the destination, to the parking there, and to each site.
-  const [whole, toTarget, ...toLots] = await driveMinutes(trip.from.point, [trip.to, target ?? trip.to, ...lots.map(centreOf)]);
-  return { whole: whole ?? null, target: toTarget ?? null, sites: shortlist(lots, toLots, whole ?? Infinity, trip.to) };
+  const [whole, toTarget, ...toLots] = await drivesFrom(trip.from.point, [trip.to, target ?? trip.to, ...lots.map(centreOf)]);
+  return { whole: whole ?? null, target: toTarget ?? null, sites: shortlist(lots, toLots, whole?.minutes ?? Infinity, trip.to) };
 }
 
 const loadTransit = async (trip: TripFrom): Promise<Journey | null> =>
@@ -45,12 +45,12 @@ const loadTransit = async (trip: TripFrom): Promise<Journey | null> =>
 
 async function loadRides(trip: TripFrom, sites: Drives["sites"]): Promise<Ride[]> {
   const rides = await Promise.all(
-    sites.map(async ({ lot, drive }) => {
-      const start = { name: lot.name, point: centreOf(lot) };
+    sites.map(async (site) => {
+      const start = { name: site.lot.name, point: centreOf(site.lot) };
       const journeys = await planJourneys(start, { name: trip.name, point: trip.to }, trip.date, trip.arrive);
       // Walking all the way from a car park is not park & ride.
       const journey = pickJourney(journeys.filter((j) => j.steps.some((step) => step.vehicle)), trip.arrive);
-      return journey && rideFrom(lot, drive, journey);
+      return journey && rideFrom(site, journey);
     }),
   );
   return rides.filter((ride) => ride !== null).sort((a, b) => rideMinutes(a) - rideMinutes(b));

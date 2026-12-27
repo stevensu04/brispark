@@ -8,9 +8,9 @@ import { LONGEST_WALK_MINUTES } from "../data/routing.ts";
 import { useComparison, useWayBack, type Load } from "../data/useComparison.ts";
 import { liveSteps } from "../domain/brispulse.ts";
 import { FARE_SOURCE, type Journey, type Step, type Vehicle, type WayBack } from "../domain/journey.ts";
-import { centreOf, PARKING_MINUTES, rideMinutes, type Ride } from "../domain/options.ts";
+import { centreOf, fuelFor, PARKING_MINUTES, rideMinutes, type Ride } from "../domain/options.ts";
 import type { Theme } from "../lib/theme.ts";
-import { sayMinutes, sayMoney, sayTime } from "../lib/time.ts";
+import { sayDollars, sayMinutes, sayMoney, sayTime } from "../lib/time.ts";
 import type { TripFrom } from "../lib/trip.ts";
 import { NO_TIMES, NO_TIMETABLE, leavesSoon, sayCapacity, sayDriveLeave, sayLeave, sayService, sayWhen } from "../lib/words.ts";
 
@@ -63,7 +63,8 @@ function Steps({ lines, end, place }: { lines: Line[]; end: number; place: strin
   );
 }
 
-function Fares({ fare }: { fare: number | null }) {
+/** `fuel` is for the drive to a park & ride site. */
+function Fares({ fare, fuel }: { fare: number | null; fuel?: number }) {
   if (fare === 0) return null;
   return (
     <section className="stack" aria-labelledby="fares">
@@ -78,6 +79,7 @@ function Fares({ fare }: { fare: number | null }) {
           with the same card.
         </p>
       )}
+      {fuel && <p>Fuel for the drive to the car park is about {sayDollars(fuel)} more, there and back. That is our estimate for an average car.</p>}
       <a className="out" href={FARE_SOURCE} target="_blank" rel="noreferrer">
         Fares on Translink&rsquo;s website
         <ArrowUpRight size={16} aria-hidden="true" />
@@ -251,7 +253,7 @@ function ParkAndRide({ trip, theme }: { trip: TripFrom; theme: Theme }) {
         </a>
         <TheWayBack trip={trip} ride={best} />
         <Live trip={trip} journey={best.journey} leave={best.leave} />
-        <Fares fare={best.journey.fare} />
+        <Fares fare={best.journey.fare} fuel={fuelFor(best.km)} />
         {others.map((ride, i) => (
           <details key={ride.lot.id} id={`site-${i + 2}`} className="reasons site" tabIndex={-1}>
             <summary>

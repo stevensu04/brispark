@@ -1,6 +1,7 @@
 import { DataTag, EaseLabel } from "../components/Labels.tsx";
 import { BRAND } from "../config/brand.ts";
 import { BRISPULSE } from "../domain/brispulse.ts";
+import { FUEL_PER_KM, HOUR_WORTH } from "../domain/options.ts";
 import { FARE_SOURCE } from "../domain/journey.ts";
 
 export function About() {
@@ -64,7 +65,19 @@ export function About() {
           Fares are Translink&rsquo;s <a href={FARE_SOURCE}>50 cents a trip</a>, there and back. The airport train has its own, higher
           fare, so we show no total for it.
         </li>
-        <li>Fuel, tolls, traffic and the cost of owning a car are not included.</li>
+        <li>
+          Fuel is our estimate: {Math.round(FUEL_PER_KM * 100)} cents a km, there and back. That is{" "}
+          <a href="https://www.abs.gov.au/statistics/industry/tourism-and-transport/survey-motor-vehicle-use-australia/latest-release">
+            the average Australian car
+          </a>{" "}
+          at about $1.90 a litre. A small or electric car costs less. Tolls and the cost of owning a car are not included.
+        </li>
+        <li>
+          <strong>Our suggestion</strong> is the option that costs least, there and back, when your time counts too, at ${HOUR_WORTH} an hour. That is about
+          40% of average full-time pay, <a href="https://www.atap.gov.au/parameter-values/road-transport/3-travel-time">as transport planners count it</a>.
+          It is for one person. If heavy traffic, with the drive taking half as long again, would change the answer, we say so.
+        </li>
+        <li>We make no suggestion when a time or price is missing, or when it is too late to leave for one of the options.</li>
       </ul>
 
       <h2>How hard it is to park</h2>

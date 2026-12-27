@@ -1,6 +1,6 @@
 # BrisPark
 
-Drive, or ride? Decide before you leave. BrisPark compares three ways to make a trip in South East Queensland: parking near your destination, park & ride, and public transport all the way. For parking it also shows which streets are usually easy, what your stay costs, and what could get you fined. It is a companion to [BrisPulse](https://github.com/stevensu04/brispulse).
+Drive, or ride? Decide before you leave. BrisPark compares three ways to make a trip in South East Queensland: parking near your destination, park & ride, and public transport all the way. Then it suggests one, and says why. For parking it also shows which streets are usually easy, what your stay costs, and what could get you fined. It is a companion to [BrisPulse](https://github.com/stevensu04/brispulse).
 
 > **Status: the comparison, the links to BrisPulse and the brand are done (M3).** Next: test it with people (M4).
 

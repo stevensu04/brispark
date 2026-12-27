@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHECKED_SITES } from "../src/domain/checked.ts";
 import { metresBetween, type Point } from "../src/domain/geo.ts";
-import { badges, headline, lotsToTry, parkMinutes, parkTarget, rideFrom, rideMinutes, shortlist, type Total } from "../src/domain/options.ts";
+import { answer, badges, fuelFor, headline, lotsToTry, parkDollars, parkMinutes, parkTarget, rideFrom, rideMinutes, shortlist, type Total } from "../src/domain/options.ts";
 import type { MaybeFree } from "../src/domain/nearby.ts";
 import type { Lot } from "../src/domain/types.ts";
 import { endsLate, sayCharged, sayDriveLeave, sayLeave, sayWhen } from "../src/lib/words.ts";
@@ -10,6 +10,8 @@ import { endsLate, sayCharged, sayDriveLeave, sayLeave, sayWhen } from "../src/l
 const lots: Lot[] = JSON.parse(readFileSync("test/fixtures/site-data/osm/lots.json", "utf8"));
 const kallangur: Point = [-27.251, 152.993];
 const southBank: Point = [-27.4776, 153.0215];
+
+const drive = (minutes: number) => ({ minutes, km: minutes });
 
 describe("choosing park & ride sites", () => {
   const near = lotsToTry(lots, kallangur, southBank);
@@ -19,26 +21,26 @@ describe("choosing park & ride sites", () => {
     expect(near[0]!.name).toMatch(/Kallangur|Petrie|Murrumba/);
   });
   it("leaves out the second half of the drive, and sites no road reaches", () => {
-    const drives = near.map((_, i) => (i === 0 ? null : i < 4 ? 10 : 20));
+    const drives = near.map((_, i) => (i === 0 ? null : drive(i < 4 ? 10 : 20)));
     const chosen = shortlist(near, drives, 30, southBank);
     expect(chosen).toHaveLength(2);
-    for (const { lot, drive } of chosen) {
-      expect(drive).toBe(10);
+    for (const { lot, ...rest } of chosen) {
+      expect(rest).toEqual({ drive: 10, km: 10 });
       expect(near.indexOf(lot)).toBeGreaterThan(0);
     }
   });
   it("prefers the site that gets closer for the same drive", () => {
-    const [first, second] = shortlist(near, near.map(() => 10), 30, southBank);
+    const [first, second] = shortlist(near, near.map(() => drive(10)), 30, southBank);
     const left = (lot: Lot) => metresBetween(lot.points[0]!, southBank);
     expect(left(first!.lot)).toBeLessThanOrEqual(left(second!.lot) + 500);
   });
   it("has nothing to offer when every site is past halfway", () => {
-    expect(shortlist(near, near.map(() => 20), 30, southBank)).toEqual([]);
+    expect(shortlist(near, near.map(() => drive(20)), 30, southBank)).toEqual([]);
   });
 });
 
 it("counts driving, parking, the ride, and nothing after arriving", () => {
-  const ride = rideFrom(lots[0]!, 12, { start: 522, end: 569, walk: 11, fare: 0.5, steps: [] });
+  const ride = rideFrom({ lot: lots[0]!, drive: 12, km: 10 }, { start: 522, end: 569, walk: 11, fare: 0.5, steps: [] });
   expect(ride.leave).toBe(505); // 8:25 am: 12 minutes' drive and 5 to park before 8:42
   expect(rideMinutes(ride)).toBe(64);
 });
@@ -74,35 +76,102 @@ describe("parking that may be free", () => {
   });
 });
 
-describe("the summary", () => {
-  const total = (kind: Total["kind"], minutes: number, dollars: number | null): Total => ({ kind, minutes, dollars });
-  const usual = [total("park", 43, 10.35), total("ride", 64, 1), total("transit", 73, 1)];
+describe("fuel", () => {
+  it("is for both ways, in whole dollars, and never nothing", () => {
+    expect([fuelFor(81.75), fuelFor(30), fuelFor(0.5)]).toEqual([34, 13, 1]);
+  });
+  it("is added to parking, also when parking may be free", () => {
+    const uq = { ...CHECKED_SITES.find((site) => site.id === "uq-st-lucia")!, metres: 0 };
+    const target = parkTarget([], [uq], [], { date: "2027-01-13", arrive: 540, stay: 480 })!;
+    expect(parkDollars(target, 30)).toBe(19); // $6.15 and $13
+    expect(parkDollars({ ...target, dollars: null }, 30)).toBe(13);
+  });
+});
 
+const total = (kind: Total["kind"], minutes: number, dollars: number | null, more: Partial<Total> = {}): Total => ({ kind, minutes, dollars, ...more });
+const usual = [total("park", 43, 23, { drive: 30 }), total("ride", 64, 9, { drive: 10 }), total("transit", 73, 1)];
+
+describe("the answer", () => {
+  const say = (totals: Total[], complete = true) => {
+    const said = answer(totals, complete);
+    return said && [said.pick, `${said.what} ${said.why}`];
+  };
+
+  it("sends someone to public transport when it saves enough for the extra time", () => {
+    expect(say(usual)).toEqual(["transit", "Take public transport. It saves about $22 and takes about 30 min longer each way than driving all the way."]);
+  });
+  it("sends someone to their car when the time is worth more than the saving", () => {
+    expect(say([total("park", 35, 13), total("transit", 87, 1)])).toEqual(["park", "Drive and park nearby. It is about 52 min quicker each way than public transport, and costs about $12 more."]);
+  });
+  it("can choose the one in the middle, and says what park & ride is", () => {
+    expect(say([total("park", 40, 40), total("ride", 55, 10), total("transit", 100, 1)])).toEqual([
+      "ride",
+      "Use park & ride: drive part of the way, then take public transport. It saves about $30 over driving all the way, and about 45 min each way over public transport.",
+    ]);
+  });
+  it("counts an hour as $20, on the way there and on the way back", () => {
+    const pick = (longer: number) => answer([total("park", 30, 21), total("transit", 30 + longer, 1)], true)!.pick;
+    expect([pick(29), pick(31)]).toEqual(["transit", "park"]);
+  });
+  it("needs no reason beyond being quickest and cheapest, also when tied", () => {
+    expect(say([total("park", 20, 3), total("transit", 40, 3)])).toEqual(["park", "Drive and park nearby. No other option is quicker or cheaper."]);
+  });
+  it("says at least when some people would pay more, or parking may not be free", () => {
+    expect(say([total("park", 43, 23, { orMore: true }), usual[2]!])![1]).toMatch(/saves at least \$22/);
+    expect(say([total("park", 20, 5, { maybeFree: true }), usual[2]!])).toEqual([
+      "park",
+      "Drive and park nearby, if the signs say it is free. It is about 53 min quicker each way than public transport, and costs at least $4 more.",
+    ]);
+  });
+  it("says when heavy traffic could change it", () => {
+    const close = [total("park", 45, 15, { drive: 35 }), total("transit", 65, 1)];
+    expect(answer(close, true)).toMatchObject({ pick: "transit", traffic: null });
+    expect(answer([{ ...close[0]!, dollars: 10 }, close[1]!], true)).toMatchObject({
+      pick: "park",
+      traffic: "In heavy traffic, public transport may be the better choice. Check the traffic before you leave.",
+    });
+    expect(answer([total("park", 45, 10, { drive: 35 }), total("transit", 150, 1)], true)!.traffic).toBeNull();
+  });
+  it("tells someone to walk when that is the whole trip", () => {
+    expect(say([total("park", 14, 5), total("transit", 18, 0, { onFoot: true })])![1]).toBe("Walk. It saves about $5 and takes about 4 min longer each way than driving all the way.");
+  });
+  it("still answers when nothing else gets there in time", () => {
+    expect(say([usual[0]!])![1]).toBe("Drive and park nearby. We found no public transport that arrives in time.");
+  });
+  it("does not guess when a time or price is missing", () => {
+    expect(say(usual.slice(1), false)).toBeNull();
+    expect(say([usual[0]!, total("transit", 40, null)])).toBeNull();
+    expect(say([])).toBeNull();
+  });
+});
+
+describe("the labels, and the sentence when there is no answer", () => {
   it("tags the fastest and cheapest, including a tie", () => {
-    expect(badges(usual, true)).toEqual({ park: ["Fastest"], ride: ["Cheapest"], transit: ["Cheapest"] });
+    expect(badges(usual, true)).toEqual({ park: ["Fastest"], ride: [], transit: ["Cheapest"] });
+    expect(badges([usual[0]!, total("ride", 64, 1), usual[2]!], true)).toEqual({ park: ["Fastest"], ride: ["Cheapest"], transit: ["Cheapest"] });
   });
   it("says what the choice costs in time and money", () => {
-    expect(headline(usual, true)).toBe("Park & ride saves about $9.35 and takes about 21 min longer than parking nearby.");
-  });
-  it("says at least when some drivers would pay more", () => {
-    expect(headline([{ ...usual[0]!, orMore: true }, usual[1]!], true)).toMatch(/saves at least \$9\.35/);
-  });
-  it("writes long differences in hours", () => {
-    expect(headline([total("park", 30, 10), total("transit", 100, 1)], true)).toMatch(/takes about 1 h 10 min longer/);
+    expect(headline(usual, true)).toBe("Public transport saves about $22 and takes about 30 min longer each way than driving all the way.");
+    expect(headline([total("park", 30, 10), total("transit", 100, 1)], true)).toMatch(/takes about 1 h 10 min longer each way/);
   });
   it("does not call anything cheapest when a price is unknown", () => {
-    expect(badges([total("park", 30, 10), total("transit", 40, null)], true)).toEqual({ park: ["Fastest"], ride: [], transit: [] });
-    expect(headline([total("park", 50, 10), total("transit", 40, null)], true)).toMatch(/we don't know what it costs/);
+    const totals = [total("park", 50, 10), total("transit", 40, null)];
+    expect(badges(totals, true)).toEqual({ park: [], ride: [], transit: ["Fastest"] });
+    expect(headline(totals, true)).toBe("Public transport is the quickest, but we don't know what every option costs.");
   });
-  it("says so when the quickest is also the cheapest", () => {
-    expect(headline([total("park", 20, 0), total("transit", 40, 1)], true)).toBe("Parking nearby is the quickest, and no other option is cheaper.");
-  });
-  it("does not claim that nothing is cheaper when a price is unknown", () => {
-    expect(headline([total("park", 50, null), total("transit", 40, 1)], true)).toBe("Public transport is the quickest, and we don't know what every option costs.");
+  it("does not call parking cheapest when only the signs can say that it is free", () => {
+    expect(badges([total("park", 20, 1, { maybeFree: true }), total("transit", 40, 2)], true)).toEqual({ park: ["Fastest"], ride: [], transit: [] });
+    // Even free parking costs more than this fare.
+    expect(badges([total("park", 20, 5, { maybeFree: true }), total("transit", 40, 1)], true).transit).toEqual(["Cheapest"]);
   });
   it("tags nothing, and says so, when an option is missing its time or price", () => {
     expect(badges(usual.slice(1), false)).toEqual({ park: [], ride: [], transit: [] });
-    expect(headline(usual.slice(1), false)).toBe("Of the options we can compare, park & ride is the quickest, and no other option is cheaper.");
+    expect(headline(usual.slice(0, 2), false)).toBe("Of the options we can compare, park & ride saves about $14 and takes about 21 min longer each way than driving all the way.");
+  });
+  it("says that parking is what we do not know", () => {
+    expect(headline(usual.slice(1), false)).toBe(
+      "We don't know enough about parking there to say if you should drive. Of the other options, public transport saves about $8 and takes about 9 min longer each way than park & ride.",
+    );
   });
   it("does not compare one option with nothing", () => {
     expect(headline([usual[0]!], true)).toBeNull();

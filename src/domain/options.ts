@@ -10,6 +10,19 @@ import type { Lot } from "./types.ts";
 /** Time to find a space, park and pay. Our own allowance, the same for both ways of driving. */
 export const PARKING_MINUTES = 5;
 
+export interface Drive {
+  minutes: number;
+  km: number;
+}
+
+/**
+ * The average Australian car uses 11.1 litres per 100 km (ABS, 2020), and unleaded cost about $1.90 a litre
+ * in Brisbane in December 2026.
+ */
+export const FUEL_PER_KM = 0.21;
+/** Whole dollars, there and back: closer than that would claim to know the car. */
+export const fuelFor = (km: number): number => Math.max(1, Math.round(km * 2 * FUEL_PER_KM));
+
 /** Parking at the destination: the one place we would send this driver. */
 export interface ParkTarget {
   name: string;
@@ -116,6 +129,13 @@ export function lotsToTry(lots: readonly Lot[], from: Point, to: Point): Lot[] {
     .slice(0, MOST_LOTS);
 }
 
+/** A park & ride site, and the drive to it. */
+export interface Site {
+  lot: Lot;
+  drive: number;
+  km: number;
+}
+
 /**
  * The two sites worth asking the trip planner about.
  *
@@ -124,77 +144,149 @@ export function lotsToTry(lots: readonly Lot[], from: Point, to: Point): Lot[] {
  * The rest of the trip is guessed at 30 km/h in a straight line. On eight trips across the region this
  * chose as well as working out every site's real timetable did.
  */
-export function shortlist(lots: readonly Lot[], drives: readonly (number | null)[], wholeDrive: number, to: Point): { lot: Lot; drive: number }[] {
-  const guess = ({ lot, drive }: { lot: Lot; drive: number }) => drive + metresBetween(centreOf(lot), to) / 500;
+export function shortlist(lots: readonly Lot[], drives: readonly (Drive | null)[], wholeDrive: number, to: Point): Site[] {
+  const guess = ({ lot, drive }: Site) => drive + metresBetween(centreOf(lot), to) / 500;
   return lots
-    .flatMap((lot, i) => (drives[i] == null ? [] : [{ lot, drive: drives[i] }]))
+    .flatMap((lot, i) => (drives[i] ? [{ lot, drive: drives[i].minutes, km: drives[i].km }] : []))
     .filter(({ drive }) => drive <= wholeDrive / 2)
     .sort((a, b) => guess(a) - guess(b))
     .slice(0, 2);
 }
 
-export interface Ride {
-  lot: Lot;
-  drive: number;
+export interface Ride extends Site {
   journey: Journey;
   /** When to leave the starting point, in minutes from midnight on the trip's date. */
   leave: number;
 }
 
-export const rideFrom = (lot: Lot, drive: number, journey: Journey): Ride => ({
-  lot,
-  drive,
+export const rideFrom = (site: Site, journey: Journey): Ride => ({
+  ...site,
   journey,
-  leave: journey.start - PARKING_MINUTES - drive,
+  leave: journey.start - PARKING_MINUTES - site.drive,
 });
 
 /** Door to door. */
 export const rideMinutes = (ride: Ride): number => ride.journey.end - ride.leave;
 export const parkMinutes = (target: ParkTarget, drive: number): number => drive + PARKING_MINUTES + target.walk;
 
-/** What the summary compares. `dollars` is for the whole visit: parking, or the fare there and back. */
+/** What the summary compares. */
 export interface Total {
   kind: "park" | "ride" | "transit";
+  /** One way. */
   minutes: number;
+  /** For the whole visit: fuel, and parking or the fare there and back. Null when we do not know the fare. */
   dollars: number | null;
   /** Some drivers pay more than `dollars`. */
   orMore?: boolean;
+  /** `dollars` counts parking as free, which only the signs can confirm. */
+  maybeFree?: boolean;
+  /** The part of `minutes` that traffic can make longer. */
+  drive?: number;
+  /** No service is worth taking: the whole trip is a walk. */
+  onFoot?: boolean;
 }
+type Priced = Total & { dollars: number };
 
-const NAMES: Record<Total["kind"], string> = { park: "Parking nearby", ride: "Park & ride", transit: "Public transport" };
+/** Parking and fuel together, in whole dollars like the fuel. */
+export const parkDollars = (target: ParkTarget, km: number): number => Math.round((target.dollars ?? 0) + fuelFor(km));
 
-const least = (totals: readonly Total[], of: (total: Total) => number) => Math.min(...totals.map(of));
+const NAMES: Record<Total["kind"], string> = { park: "driving all the way", ride: "park & ride", transit: "public transport" };
+const nameOf = (total: Total) => (total.onFoot ? "walking" : NAMES[total.kind]);
+const upperFirst = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+
+const least = <T extends Total>(totals: readonly T[], of: (total: T) => number): T => totals.reduce((best, t) => (of(t) < of(best) ? t : best));
+const minutesOf = (total: Total) => total.minutes;
+/** The quicker of two that cost the same. */
+const cheapestOf = (totals: readonly Priced[]) => least(totals, (t) => t.dollars + t.minutes / 1e6);
+/** Null when a price is unknown, because the unknown one might be the cheapest. */
+const allPriced = (totals: readonly Total[]): Priced[] | null => (totals.every((t) => t.dollars !== null) ? (totals as Priced[]) : null);
 
 /** `complete` is false when an option exists but we lack its time or price. It might be the fastest, so nothing is tagged. */
 export function badges(totals: readonly Total[], complete: boolean): Record<Total["kind"], string[]> {
   const result: Record<Total["kind"], string[]> = { park: [], ride: [], transit: [] };
   if (totals.length < 2 || !complete) return result;
-  const fastest = least(totals, (t) => t.minutes);
-  // "Cheapest" is only true if every price is known.
-  const cheapest = totals.every((t) => t.dollars !== null) ? least(totals, (t) => t.dollars!) : null;
+  const fastest = least(totals, minutesOf);
+  const priced = allPriced(totals);
+  const cheapest = priced && cheapestOf(priced);
   for (const total of totals) {
-    if (total.minutes === fastest) result[total.kind].push("Fastest");
-    if (cheapest !== null && total.dollars === cheapest) result[total.kind].push("Cheapest");
+    if (total.minutes === fastest.minutes) result[total.kind].push("Fastest");
+    if (cheapest && !cheapest.maybeFree && total.dollars === cheapest.dollars) result[total.kind].push("Cheapest");
   }
   return result;
 }
 
-/** One sentence that says what the choice is about, without making it. */
-export function headline(totals: readonly Total[], complete: boolean): string | null {
-  if (totals.length < 2) return null;
-  const text = verdict(totals);
-  return complete ? text : `Of the options we can compare, ${text[0]!.toLowerCase()}${text.slice(1)}`;
+/**
+ * What an hour of travel is worth. Australian transport planners count private travel time as 40% of average
+ * full-time pay, which is about this much. https://www.atap.gov.au/parameter-values/road-transport/3-travel-time
+ */
+export const HOUR_WORTH = 20;
+/** A drive in heavy traffic takes about this much longer than on an empty road. */
+const HEAVY_TRAFFIC = 0.5;
+
+export interface Answer {
+  pick: Total["kind"];
+  /** What to do: "Take public transport." */
+  what: string;
+  why: string;
+  /** Set when traffic, which our times leave out, could change the answer. */
+  traffic: string | null;
 }
 
-function verdict(totals: readonly Total[]): string {
-  const quick = totals.reduce((best, t) => (t.minutes < best.minutes ? t : best));
-  const priced = totals.filter((t): t is Total & { dollars: number } => t.dollars !== null);
-  // Parking has no price only when its meter does not charge.
-  if (quick.dollars === null && quick.kind === "park") return "Parking nearby is the quickest, and it may be free: check the signs.";
-  if (quick.dollars === null || priced.length === 0) return `${NAMES[quick.kind]} is the quickest, but we don't know what it costs.`;
-  const cheap = priced.reduce((best, t) => (t.dollars < best.dollars || (t.dollars === best.dollars && t.minutes < best.minutes) ? t : best));
-  if (cheap.dollars === quick.dollars) return `${NAMES[quick.kind]} is the quickest, and ${priced.length === totals.length ? "no other option is cheaper" : "we don't know what every option costs"}.`;
-  const saved = (quick.dollars - cheap.dollars).toFixed(2);
-  const longer = sayMinutes(cheap.minutes - quick.minutes);
-  return `${NAMES[cheap.kind]} saves ${quick.orMore ? "at least" : "about"} $${saved} and takes about ${longer} longer than ${NAMES[quick.kind].toLowerCase()}.`;
+/**
+ * Drive, or ride? The option that costs least when time counts as money too. Null when we know too
+ * little to say: a wrong answer is worse than none.
+ */
+export function answer(totals: readonly Total[], complete: boolean): Answer | null {
+  const priced = complete ? allPriced(totals) : null;
+  if (!priced?.length) return null;
+  // The money is for both ways, so the time is too. We expect the way back to take as long.
+  const cost = (t: Priced, slower = 0) => t.dollars + ((t.minutes + (t.drive ?? 0) * slower) / 60) * 2 * HOUR_WORTH;
+  const best = least(priced, cost);
+  const inTraffic = least(priced, (t) => cost(t, HEAVY_TRAFFIC));
+  return {
+    pick: best.kind,
+    what: whatToDo(best),
+    why: priced.length === 1 ? "We found no public transport that arrives in time." : reason(best, priced),
+    traffic: inTraffic === best ? null : `In heavy traffic, ${nameOf(inTraffic)} may be the better choice. Check the traffic before you leave.`,
+  };
+}
+
+function whatToDo(best: Total): string {
+  if (best.onFoot) return "Walk.";
+  if (best.kind === "transit") return "Take public transport.";
+  if (best.kind === "ride") return "Use park & ride: drive part of the way, then take public transport.";
+  return best.maybeFree ? "Drive and park nearby, if the signs say it is free." : "Drive and park nearby.";
+}
+
+/** The dearer option decides: if some people pay more for it, the difference is at least this much. */
+const sayGap = (dear: Priced, cheap: Priced) => `${dear.orMore || dear.maybeFree ? "at least" : "about"} $${Math.round(dear.dollars - cheap.dollars)}`;
+
+function reason(best: Priced, all: readonly Priced[]): string {
+  const quick = least(all, minutesOf);
+  const cheap = cheapestOf(all);
+  const isQuickest = best.minutes === quick.minutes;
+  const isCheapest = best.dollars === cheap.dollars;
+  if (isQuickest && isCheapest) return "No other option is quicker or cheaper.";
+  if (isCheapest) return `It saves ${sayGap(quick, best)} and takes about ${sayMinutes(best.minutes - quick.minutes)} longer each way than ${nameOf(quick)}.`;
+  if (isQuickest) return `It is about ${sayMinutes(cheap.minutes - best.minutes)} quicker each way than ${nameOf(cheap)}, and costs ${sayGap(best, cheap)} more.`;
+  return `It saves ${sayGap(quick, best)} over ${nameOf(quick)}, and about ${sayMinutes(cheap.minutes - best.minutes)} each way over ${nameOf(cheap)}.`;
+}
+
+/** One sentence about the choice, for when we cannot make it. */
+export function headline(totals: readonly Total[], complete: boolean): string | null {
+  if (totals.length < 2) return null;
+  const text = difference(totals);
+  if (complete) return upperFirst(text);
+  // Outside inner Brisbane this is the usual case, and "should I drive?" is still the question.
+  if (!totals.some((t) => t.kind === "park")) return `We don't know enough about parking there to say if you should drive. Of the other options, ${text}`;
+  return `Of the options we can compare, ${text}`;
+}
+
+function difference(totals: readonly Total[]): string {
+  const priced = allPriced(totals);
+  if (!priced) return `${nameOf(least(totals, minutesOf))} is the quickest, but we don't know what every option costs.`;
+  const quick = least(priced, minutesOf);
+  const cheap = cheapestOf(priced);
+  if (cheap.dollars === quick.dollars) return `${nameOf(quick)} is the quickest, and no other option is cheaper.`;
+  return `${nameOf(cheap)} saves ${sayGap(quick, cheap)} and takes about ${sayMinutes(cheap.minutes - quick.minutes)} longer each way than ${nameOf(quick)}.`;
 }

@@ -16,6 +16,8 @@ export const network = {
   asked: [] as URL[],
   /** Minutes from the end of the stay until the first service back. Null means there is none. */
   wait: 10 as number | null,
+  /** Minutes to the destination by car. */
+  drive: 30,
   /** Requests sent to BrisPulse to wake it. */
   woken: [] as string[],
 };
@@ -26,8 +28,9 @@ function planner(url: URL): Response {
   network.asked.push(url);
   if (network.planner === "down") return new Response("", { status: 503 });
   if (url.pathname.endsWith("one-to-many")) {
-    // Half an hour to the destination and its parking, then 4, 5, 6… minutes to each site.
-    return Response.json(url.searchParams.get("many")!.split(",").map((_, i) => ({ duration: i < 2 ? 1800 : (i + 2) * 60 })));
+    // A kilometre a minute: half an hour to the destination and its parking, then 4, 5, 6… minutes to each site.
+    const minutes = (i: number) => (i < 2 ? network.drive : i + 2);
+    return Response.json(url.searchParams.get("many")!.split(",").map((_, i) => ({ duration: minutes(i) * 60, distance: minutes(i) * 1000 })));
   }
   if (network.planner === "no-timetable") {
     return Response.json({ error: "query time 2027-03-23 23:30 is outside of loaded timetable window [2026-11-22 00:00, 2027-03-13 00:00[" }, { status: 400 });
@@ -52,6 +55,7 @@ beforeEach(() => {
   network.planner = "ok";
   network.asked = [];
   network.wait = 10;
+  network.drive = 30;
   network.woken = [];
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   vi.stubGlobal("scrollTo", vi.fn());

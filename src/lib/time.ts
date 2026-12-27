@@ -58,6 +58,8 @@ export const sayDate = (date: string): string =>
   new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(date));
 
 export const sayMoney = (dollars: number): string => (dollars === 0 ? "Free" : `$${dollars.toFixed(2)}`);
+/** Estimates, such as fuel, have no cents. */
+export const sayDollars = (dollars: number): string => `$${Math.round(dollars)}`;
 
 export const sayDistance = (metres: number): string =>
   metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;

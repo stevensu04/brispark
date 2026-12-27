@@ -1,5 +1,6 @@
-import type { Point } from "../domain/geo.ts";
+import { metresBetween, type Point } from "../domain/geo.ts";
 import { readJourney, type ApiItinerary, type Journey } from "../domain/journey.ts";
+import type { Drive } from "../domain/options.ts";
 import { atMinutes } from "../lib/time.ts";
 
 /**
@@ -38,17 +39,23 @@ function ask<T>(path: string, params: Record<string, string>): Promise<T> {
   return answer as Promise<T>;
 }
 
-/** Minutes to drive from one place to each of the others, without traffic. Null means no road was found. */
-export async function driveMinutes(from: Point, to: readonly Point[]): Promise<(number | null)[]> {
-  const rows = await ask<{ duration?: number }[]>("v1/one-to-many", {
+/** The drive from one place to each of the others, without traffic. Null means no road was found. */
+export async function drivesFrom(from: Point, to: readonly Point[]): Promise<(Drive | null)[]> {
+  const rows = await ask<{ duration?: number; distance?: number }[]>("v1/one-to-many", {
     one: from.join(";"),
     many: to.map((point) => point.join(";")).join(","),
     mode: "CAR",
     max: "10800",
     maxMatchingDistance: "250",
     arriveBy: "false",
+    withDistance: "true",
   });
-  return to.map((_, i) => (rows[i]?.duration === undefined ? null : Math.max(1, Math.round(rows[i].duration / 60))));
+  return to.map((point, i) => {
+    const { duration, distance } = rows[i] ?? {};
+    if (duration === undefined) return null;
+    // Without a distance we use the straight line plus 20%, the middle of 47 trips we compared.
+    return { minutes: Math.max(1, Math.round(duration / 60)), km: (distance ?? metresBetween(from, point) * 1.2) / 1000 };
+  });
 }
 
 /** The longest walk we accept before the first service and after the last one. */
