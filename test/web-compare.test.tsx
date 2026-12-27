@@ -29,8 +29,8 @@ describe("the comparison", () => {
       expect(facts(await card(name)).map(([label]) => label)).toEqual(["Total time", "Cost", "Walking", "Parking", "Data"]);
     }
     const [ride, transit, park] = await Promise.all([card("Park & ride"), card("Transit all the way"), card("Park nearby")]);
-    expect(facts(ride)[1]![1]).toMatch(/^About \$\dFuel about \$\d, there and backFares \$1\.00$/);
-    expect(facts(transit)[1]![1]).toBe("$1.00Fares there and back");
+    expect(facts(ride)[1]![1]).toMatch(/^About \$\dFuel about \$\d, there and backFares \$1\.00 for 1 person$/);
+    expect(facts(transit)[1]![1]).toBe("$1.00Fares there and back for 1 person");
     expect(facts(park)[1]![1]).toMatch(/^About \$\d\dFuel about \$13, there and backParking about \$\d+\.\d\d for 3 h \d+ min\. Confirm at the meter$/);
     expect(within(park).getByText("Fastest")).toBeTruthy();
     expect(within(transit).getByText("Cheapest")).toBeTruthy();
@@ -39,6 +39,30 @@ describe("the comparison", () => {
     expect(container.textContent).toContain("Drive times don’t include traffic");
     expect((await screen.findByTestId("map")).textContent).toMatch(/Park nearby: .+\|Park & ride: /);
     await accessible(container);
+  });
+
+  it("counts a fare and the time for each person, but parking and fuel once", async () => {
+    const from = start();
+    const { unmount } = open(trip(from));
+    expect(await answered()).toMatch(/^Take public transport\./);
+    const alone = facts(await card("Park nearby"));
+    unmount();
+    const { container } = open(trip({ ...from, people: 4 }));
+    expect(await answered()).toMatch(/^Drive and park nearby\..+This counts an hour of each person’s time as \$20,/);
+    expect(facts(await card("Transit all the way"))[1]![1]).toBe("$4.00Fares there and back for 4 people");
+    expect(facts(await card("Park & ride"))[1]![1]).toMatch(/there and backFares \$4\.00 for 4 people$/);
+    expect(facts(await card("Park nearby"))).toEqual(alone);
+    expect(container.querySelector(".trip-head")!.textContent).toContain("(3 hours), 4 people");
+    // The details keep the number, and so does the form.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("link", { name: /^Transit details/ }));
+    expect(await screen.findByText(/so \$4\.00 there and back for 4 people\./)).toBeTruthy();
+    expect(screen.getByText(/^Children under 5 travel free\./)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Change trip" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "People" }), "2 people");
+    await user.click(screen.getByRole("button", { name: "Compare" }));
+    expect(await screen.findByText("Fares there and back for 2 people")).toBeTruthy();
+    expect(new URLSearchParams(window.location.hash.split("?")[1]).get("people")).toBe("2");
   });
 
   it("stays light on the volunteer trip planner", async () => {
@@ -144,7 +168,7 @@ describe("option details", () => {
     expect((await screen.findAllByText(/^Drive to /)).length).toBeGreaterThan(0);
     expect(container.textContent).toMatch(/No live space count exists for this car park\. Popular ones fill early on weekdays\./);
     expect(screen.getByText(/^If it is full: /)).toBeTruthy();
-    expect(container.textContent).toContain("$0.50 each way, so $1.00 there and back");
+    expect(container.textContent).toContain("$0.50 each way for each person, so $1.00 there and back for 1 person.");
     expect(container.textContent).toMatch(/Fuel for the drive to the car park is about \$\d more, there and back\./);
     await accessible(container);
     await userEvent.setup().click(screen.getByRole("link", { name: "Compare all options" }));

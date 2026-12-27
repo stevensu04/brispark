@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { brisbaneNow, nextWorkday, sayLimit, sayStay, sayTime } from "../src/lib/time.ts";
-import { readTrip, tripLink } from "../src/lib/trip.ts";
+import { readTrip, tripLink, type Trip } from "../src/lib/trip.ts";
 
 describe("links and wording", () => {
-  it("reads back the trip it wrote", () => {
-    const query = tripLink({ name: "Café & Bar", to: [-27.4776, 153.0215], date: "2027-01-13", arrive: 570, stay: 180 }).split("?")[1]!;
-    expect(readTrip(query)).toEqual({ name: "Café & Bar", to: [-27.4776, 153.0215], date: "2027-01-13", arrive: 570, stay: 180 });
+  it.each([1, 4])("reads back the trip it wrote, for %i", (people) => {
+    const trip: Trip = { name: "Café & Bar", to: [-27.4776, 153.0215], date: "2027-01-13", arrive: 570, stay: 180, people };
+    expect(readTrip(tripLink(trip).split("?")[1]!)).toEqual(trip);
+  });
+
+  it("takes a link from before we asked how many people there are as one person", () => {
+    expect(readTrip("name=A&to=-27,153&date=2027-01-13&at=09:30&stay=60")!.people).toBe(1);
+  });
+
+  it.each(["0", "6", "1.5", "two", ""])("refuses a link for this many people: %s", (people) => {
+    expect(readTrip(`name=A&to=-27,153&date=2027-01-13&at=09:30&stay=60&people=${people}`)).toBeNull();
   });
 
   it.each(["", "name=A&to=1&date=2027-01-13&at=09:30&stay=60", "name=A&to=-27,153&date=2027-13-45&at=09:30&stay=60", "name=A&to=-27,153&date=2027-01-13&at=25:00&stay=60", "name=A&to=-27,153&date=2027-01-13&at=09:30&stay=999999", "name=A&to=,&date=2027-01-13&at=09:30&stay=60"])(

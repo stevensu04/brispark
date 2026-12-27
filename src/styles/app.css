@@ -217,8 +217,7 @@ main:focus {
   color: var(--status-critical-text);
 }
 .place,
-.trip .primary,
-.field:has(#trip-stay) {
+.trip .primary {
   grid-column: 1 / -1;
 }
 .place {
@@ -764,19 +763,26 @@ a.primary {
   .place {
     grid-column: span 2;
   }
-  .trip .primary,
-  .field:has(#trip-stay) {
-    grid-column: auto;
-  }
-  /* Lines the button up with the boxes, under the height of a label. */
-  .trip .primary {
-    margin-top: 28px;
-  }
   .examples {
     grid-template-columns: repeat(3, 1fr);
   }
 }
 @media (min-width: 900px) {
+  /* Two places above, then four boxes and the button. */
+  .trip {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+  .field,
+  .trip .primary {
+    grid-column: span 2;
+  }
+  .place {
+    grid-column: span 5;
+  }
+  /* Lines the button up with the boxes, under the height of a label. */
+  .trip .primary {
+    margin-top: 28px;
+  }
   /* Every card uses the same rows, so each fact lines up with the one beside it. */
   .compare {
     grid-template-columns: repeat(3, minmax(0, 1fr));

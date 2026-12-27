@@ -2,7 +2,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BRAND } from "../config/brand.ts";
 import { inSouthEastQueensland } from "../domain/geo.ts";
-import { brisbaneNow, sayDate, sayStay, sayTime } from "../lib/time.ts";
+import { brisbaneNow, sayDate, sayPeople, sayStay, sayTime } from "../lib/time.ts";
 import { tripLink, type Trip } from "../lib/trip.ts";
 import { TripForm } from "./TripForm.tsx";
 
@@ -24,6 +24,8 @@ export function TripPage({ trip, title, back = false, children }: { trip: Trip; 
           <p className="secondary">
             {trip.from && `From ${trip.from.name}. `}
             {sayDate(trip.date)}, {sayTime(trip.arrive)} to {sayTime(trip.arrive + trip.stay)} <span className="nowrap">({sayStay(trip.stay)})</span>
+            {/* Parking costs the same for everyone in the car. */}
+            {trip.from && trip.people > 1 && <>, <span className="nowrap">{sayPeople(trip.people)}</span></>}
           </p>
         </div>
         <button type="button" className="secondary-button" aria-expanded={editing} onClick={() => setEditing(!editing)}>

@@ -10,7 +10,7 @@ import { liveSteps } from "../domain/brispulse.ts";
 import { answer, badges, centreOf, FUEL_PER_KM, fuelFor, headline, HOUR_WORTH, parkDollars, parkMinutes, rideMinutes, type Answer, type Drive, type ParkTarget, type Total } from "../domain/options.ts";
 import type { Journey } from "../domain/journey.ts";
 import type { Theme } from "../lib/theme.ts";
-import { sayDollars, sayMinutes, sayMoney } from "../lib/time.ts";
+import { sayDollars, sayMinutes, sayMoney, sayPeople } from "../lib/time.ts";
 import { tripLink, type Option, type TripFrom } from "../lib/trip.ts";
 import { NO_PARKING, NO_TIMES, NO_TIMETABLE, endsLate, hasPassed, leavesSoon, sayCapacity, sayCharged, sayDriveLeave, sayLeave, sayRoute, sayStreets } from "../lib/words.ts";
 
@@ -34,15 +34,16 @@ type Card = { state: "loading" } | { state: "none"; why: string } | { state: "fa
 const Sub = ({ children }: { children: ReactNode }) => <span className="small secondary sub">{children}</span>;
 
 const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
-const returnFare = (oneWay: number | null, fuel = 0) => (oneWay === null ? null : oneWay * 2 + fuel);
+const returnFare = (oneWay: number | null, people: number, fuel = 0) => (oneWay === null ? null : oneWay * 2 * people + fuel);
 const sayFuel = (fuel: number) => `Fuel about ${sayDollars(fuel)}, there and back`;
 
 /** `fuel` is for the drive to a park & ride site. */
-function Fare({ oneWay, fuel = 0 }: { oneWay: number | null; fuel?: number }) {
-  if (oneWay === null) return <>Fare not included{fuel > 0 && <Sub>{sayFuel(fuel)}</Sub>}</>;
-  if (fuel > 0) return <>About {sayDollars(oneWay * 2 + fuel)}<Sub>{sayFuel(fuel)}</Sub><Sub>Fares {sayMoney(oneWay * 2)}</Sub></>;
-  if (oneWay === 0) return <>Free</>;
-  return <>{sayMoney(oneWay * 2)}<Sub>Fares there and back</Sub></>;
+function Fare({ oneWay, people, fuel = 0 }: { oneWay: number | null; people: number; fuel?: number }) {
+  const fares = returnFare(oneWay, people);
+  if (fares === null) return <>Fare not included{fuel > 0 && <Sub>{sayFuel(fuel)}</Sub>}</>;
+  if (fuel > 0) return <>About {sayDollars(fares + fuel)}<Sub>{sayFuel(fuel)}</Sub><Sub>Fares {sayMoney(fares)} for {sayPeople(people)}</Sub></>;
+  if (fares === 0) return <>Free</>;
+  return <>{sayMoney(fares)}<Sub>Fares there and back for {sayPeople(people)}</Sub></>;
 }
 
 function sayParking({ dollars, prices, kind, parked, partly }: ParkTarget): string {
@@ -123,7 +124,7 @@ function rideCard(trip: TripFrom, { drives, rides }: Comparison): Card {
     facts: {
       how: `Drive ${sayMinutes(ride.drive)} and leave your car at ${ride.lot.name}, then ${lowerFirst(sayRoute(ride.journey))}`,
       time: <>{sayMinutes(rideMinutes(ride))}<Sub>{sayDriveLeave(trip, ride.leave)}</Sub></>,
-      cost: <Fare oneWay={ride.journey.fare} fuel={fuelFor(ride.km)} />,
+      cost: <Fare oneWay={ride.journey.fare} people={trip.people} fuel={fuelFor(ride.km)} />,
       walking: `About ${ride.journey.walk} min`,
       parking: <>No live count<Sub>{sayCapacity(ride.lot)}</Sub></>,
       data: "Location only",
@@ -141,7 +142,7 @@ function transitCard(trip: TripFrom, { transit }: Comparison): Card {
     facts: {
       how: sayRoute(journey),
       time: <>{sayMinutes(journey.end - journey.start)}<Sub>{sayLeave(trip, journey.start)}</Sub></>,
-      cost: <Fare oneWay={journey.fare} />,
+      cost: <Fare oneWay={journey.fare} people={trip.people} />,
       walking: `About ${journey.walk} min`,
       parking: "Not needed",
       data: "Timetable",
@@ -150,7 +151,7 @@ function transitCard(trip: TripFrom, { transit }: Comparison): Card {
 }
 
 /** Only options with a real time are compared. */
-function totalsOf({ park, drives, rides, transit }: Comparison): Total[] {
+function totalsOf({ people }: TripFrom, { park, drives, rides, transit }: Comparison): Total[] {
   const totals: Total[] = [];
   const target = park.status === "ready" && typeof park.value === "object" ? park.value : null;
   const drive = drives.status === "ready" ? drives.value.target : null;
@@ -165,9 +166,9 @@ function totalsOf({ park, drives, rides, transit }: Comparison): Total[] {
     });
   }
   const ride = rides.status === "ready" ? rides.value[0] : null;
-  if (ride) totals.push({ kind: "ride", minutes: rideMinutes(ride), dollars: returnFare(ride.journey.fare, fuelFor(ride.km)), drive: ride.drive });
+  if (ride) totals.push({ kind: "ride", minutes: rideMinutes(ride), dollars: returnFare(ride.journey.fare, people, fuelFor(ride.km)), drive: ride.drive });
   const journey = transit.status === "ready" ? transit.value : null;
-  if (journey) totals.push({ kind: "transit", minutes: journey.end - journey.start, dollars: returnFare(journey.fare), onFoot: !journey.steps.some((step) => step.vehicle) });
+  if (journey) totals.push({ kind: "transit", minutes: journey.end - journey.start, dollars: returnFare(journey.fare, people), onFoot: !journey.steps.some((step) => step.vehicle) });
   return totals;
 }
 
@@ -186,7 +187,7 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
   // The verdict waits for every answer, so it never changes its mind while someone reads it.
   const settled = all.every((load) => load.status !== "loading");
   const failed = all.some((load) => load.status === "failed");
-  const totals = settled ? totalsOf(comparison) : [];
+  const totals = settled ? totalsOf(trip, comparison) : [];
   // A trip with no service or no site is not an option at all. One we know too little about still is.
   const complete = totals.some((total) => total.kind === "park") && rides.status === "ready" && transit.status === "ready";
   const tags = badges(totals, complete);
@@ -207,7 +208,7 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
   ];
   const late = settled && leaves.some((leave) => hasPassed(trip, leave));
   // Not when it is too late for one of them: it could be the one we suggest.
-  const suggested = late ? null : answer(totals, complete);
+  const suggested = late ? null : answer(totals, complete, trip.people);
   const pins: Pin[] = [
     ...(target ? [{ label: `Park nearby: ${target.name}`, text: "P", point: target.point, card: "option-park" }] : []),
     ...(ride ? [{ label: `Park & ride: ${ride.lot.name}`, text: "R", point: centreOf(ride.lot), card: "option-ride" }] : []),
@@ -217,7 +218,7 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
     <>
       <div role="status" className="answer">
         {suggested ? (
-          <Suggested answer={suggested} />
+          <Suggested answer={suggested} people={trip.people} />
         ) : (
           <p className="headline">
             {settled ? (headline(totals, complete) ?? "There is not enough information to compare these options.") : "Comparing your options…"}
@@ -250,7 +251,7 @@ function Options({ trip, theme }: { trip: TripFrom; theme: Theme }) {
   );
 }
 
-function Suggested({ answer: { what, why, traffic } }: { answer: Answer }) {
+function Suggested({ answer: { what, why, traffic }, people }: { answer: Answer; people: number }) {
   return (
     <>
       <p className="headline what">{what}</p>
@@ -258,7 +259,7 @@ function Suggested({ answer: { what, why, traffic } }: { answer: Answer }) {
         {why} {traffic}
       </p>
       <p className="small secondary">
-        This counts an hour of your time as {sayDollars(HOUR_WORTH)}, and fuel as {Math.round(FUEL_PER_KM * 100)} cents a km.{" "}
+        This counts an hour of {people > 1 ? "each person’s" : "your"} time as {sayDollars(HOUR_WORTH)}, and fuel as {Math.round(FUEL_PER_KM * 100)} cents a km.{" "}
         <a href="#/about">How we compare</a>
       </p>
     </>

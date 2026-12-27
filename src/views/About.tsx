@@ -62,7 +62,8 @@ export function About() {
           minutes for it.
         </li>
         <li>
-          Fares are Translink&rsquo;s <a href={FARE_SOURCE}>50 cents a trip</a>, there and back. The airport train has its own, higher
+          Fares are Translink&rsquo;s <a href={FARE_SOURCE}>50 cents a trip</a> for each person, there and back. Children under 5 travel
+          free. Children aged 5 to 14 travel free on weekends with an orange child go card, but we count their fares every day. The airport train has its own, higher
           fare, so we show no total for it.
         </li>
         <li>
@@ -73,9 +74,9 @@ export function About() {
           at about $1.90 a litre. A small or electric car costs less. Tolls and the cost of owning a car are not included.
         </li>
         <li>
-          <strong>Our suggestion</strong> is the option that costs least, there and back, when your time counts too, at ${HOUR_WORTH} an hour. That is about
+          <strong>Our suggestion</strong> is the option that costs least, there and back, when time counts too, at ${HOUR_WORTH} an hour for each person. That is about
           40% of average full-time pay, <a href="https://www.atap.gov.au/parameter-values/road-transport/3-travel-time">as transport planners count it</a>.
-          It is for one person. If heavy traffic, with the drive taking half as long again, would change the answer, we say so.
+          Fares and time grow with the number of people. Parking and fuel do not, because we expect everyone to share one car. If heavy traffic, with the drive taking half as long again, would change the answer, we say so.
         </li>
         <li>We make no suggestion when a time or price is missing, or when it is too late to leave for one of the options.</li>
       </ul>

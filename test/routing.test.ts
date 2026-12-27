@@ -56,7 +56,7 @@ describe("the trip planner", () => {
 });
 
 describe("links with a starting point", () => {
-  const trip: Trip = { name: "South Bank", to: [-27.4776, 153.0215], date: "2027-01-13", arrive: 570, stay: 180, from: { name: "12 Example St", point: [-27.251234, 152.992788] } };
+  const trip: Trip = { name: "South Bank", to: [-27.4776, 153.0215], date: "2027-01-13", arrive: 570, stay: 180, people: 1, from: { name: "12 Example St", point: [-27.251234, 152.992788] } };
   const query = (link: string) => link.split("?")[1]!;
   it("never contain the exact starting point", () => {
     expect(readTrip(query(tripLink(trip)))!.from).toEqual({ name: "12 Example St", point: [-27.251, 152.993] });

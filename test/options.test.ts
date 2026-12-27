@@ -92,8 +92,8 @@ const total = (kind: Total["kind"], minutes: number, dollars: number | null, mor
 const usual = [total("park", 43, 23, { drive: 30 }), total("ride", 64, 9, { drive: 10 }), total("transit", 73, 1)];
 
 describe("the answer", () => {
-  const say = (totals: Total[], complete = true) => {
-    const said = answer(totals, complete);
+  const say = (totals: Total[], complete = true, people = 1) => {
+    const said = answer(totals, complete, people);
     return said && [said.pick, `${said.what} ${said.why}`];
   };
 
@@ -110,8 +110,14 @@ describe("the answer", () => {
     ]);
   });
   it("counts an hour as $20, on the way there and on the way back", () => {
-    const pick = (longer: number) => answer([total("park", 30, 21), total("transit", 30 + longer, 1)], true)!.pick;
+    const pick = (longer: number) => answer([total("park", 30, 21), total("transit", 30 + longer, 1)], true, 1)!.pick;
     expect([pick(29), pick(31)]).toEqual(["transit", "park"]);
+  });
+  it("counts everyone's time, so the same trip can suit a family's car and one person's train", () => {
+    const [park, , transit] = usual;
+    expect(say([park!, transit!], true, 1)![0]).toBe("transit");
+    // Four fares there and back are $4, and four people lose the half hour.
+    expect(say([park!, { ...transit!, dollars: 4 }], true, 4)).toEqual(["park", "Drive and park nearby. It is about 30 min quicker each way than public transport, and costs about $19 more."]);
   });
   it("needs no reason beyond being quickest and cheapest, also when tied", () => {
     expect(say([total("park", 20, 3), total("transit", 40, 3)])).toEqual(["park", "Drive and park nearby. No other option is quicker or cheaper."]);
@@ -125,12 +131,12 @@ describe("the answer", () => {
   });
   it("says when heavy traffic could change it", () => {
     const close = [total("park", 45, 15, { drive: 35 }), total("transit", 65, 1)];
-    expect(answer(close, true)).toMatchObject({ pick: "transit", traffic: null });
-    expect(answer([{ ...close[0]!, dollars: 10 }, close[1]!], true)).toMatchObject({
+    expect(answer(close, true, 1)).toMatchObject({ pick: "transit", traffic: null });
+    expect(answer([{ ...close[0]!, dollars: 10 }, close[1]!], true, 1)).toMatchObject({
       pick: "park",
       traffic: "In heavy traffic, public transport may be the better choice. Check the traffic before you leave.",
     });
-    expect(answer([total("park", 45, 10, { drive: 35 }), total("transit", 150, 1)], true)!.traffic).toBeNull();
+    expect(answer([total("park", 45, 10, { drive: 35 }), total("transit", 150, 1)], true, 1)!.traffic).toBeNull();
   });
   it("tells someone to walk when that is the whole trip", () => {
     expect(say([total("park", 14, 5), total("transit", 18, 0, { onFoot: true })])![1]).toBe("Walk. It saves about $5 and takes about 4 min longer each way than driving all the way.");
@@ -181,7 +187,7 @@ describe("the labels, and the sentence when there is no answer", () => {
 
 describe("when to leave", () => {
   afterEach(() => void vi.useRealTimers());
-  const trip = { name: "A", to: southBank, date: "2026-12-24", arrive: 720, stay: 60 };
+  const trip = { name: "A", to: southBank, date: "2026-12-24", arrive: 720, stay: 60, people: 1 };
   it("says if it is already too late today", () => {
     vi.useFakeTimers({ now: new Date("2026-12-24T01:00:00Z") }); // 11 am in Brisbane
     expect(sayLeave(trip, 650)).toBe("Leave by 10:50 am, which has passed");

@@ -2,8 +2,8 @@ import { LocateFixed } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { inSouthEastQueensland, type Point } from "../domain/geo.ts";
 import type { Place } from "../domain/places.ts";
-import { brisbaneNow, fromClock, sayStay, toClock } from "../lib/time.ts";
-import { roughly, tripLink, type Trip } from "../lib/trip.ts";
+import { brisbaneNow, fromClock, sayPeople, sayStay, toClock } from "../lib/time.ts";
+import { MOST_PEOPLE, roughly, tripLink, type Trip } from "../lib/trip.ts";
 import { PlaceSearch } from "./PlaceSearch.tsx";
 
 const STAYS = [15, 30, 60, 90, 120, 180, 240, 300, 360, 480, 600];
@@ -18,6 +18,7 @@ export function TripForm({ trip }: { trip?: Trip }) {
   const [date, setDate] = useState(trip?.date ?? now.date);
   const [time, setTime] = useState(toClock(trip?.arrive ?? soon));
   const [stay, setStay] = useState(trip?.stay ?? 120);
+  const [people, setPeople] = useState(trip?.people ?? 1);
   const [errors, setErrors] = useState<{ place?: string; from?: string; when?: string }>({});
   const stays = STAYS.includes(stay) ? STAYS : [...STAYS, stay].sort((a, b) => a - b);
 
@@ -54,7 +55,7 @@ export function TripForm({ trip }: { trip?: Trip }) {
     setErrors(found);
     if (place && arrive !== null && !found.when && !found.from) {
       const start = from ? { from: { name: from.name, point: from.point } } : {};
-      window.location.hash = tripLink({ name: place.name, to: place.point, date, arrive, stay, ...start });
+      window.location.hash = tripLink({ name: place.name, to: place.point, date, arrive, stay, people, ...start });
     }
   };
 
@@ -90,6 +91,19 @@ export function TripForm({ trip }: { trip?: Trip }) {
             </option>
           ))}
         </select>
+      </div>
+      <div className="field">
+        <label htmlFor="trip-people">People</label>
+        <select id="trip-people" value={people} aria-describedby="people-hint" onChange={(e) => setPeople(Number(e.target.value))}>
+          {Array.from({ length: MOST_PEOPLE }, (_, i) => i + 1).map((count) => (
+            <option key={count} value={count}>
+              {sayPeople(count)}
+            </option>
+          ))}
+        </select>
+        <p id="people-hint" className="small secondary">
+          Not counting children under 5
+        </p>
       </div>
       <button type="submit" className="primary">
         Compare

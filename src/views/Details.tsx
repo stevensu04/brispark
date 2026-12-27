@@ -10,7 +10,7 @@ import { liveSteps } from "../domain/brispulse.ts";
 import { FARE_SOURCE, type Journey, type Step, type Vehicle, type WayBack } from "../domain/journey.ts";
 import { centreOf, fuelFor, PARKING_MINUTES, rideMinutes, type Ride } from "../domain/options.ts";
 import type { Theme } from "../lib/theme.ts";
-import { sayDollars, sayMinutes, sayMoney, sayTime } from "../lib/time.ts";
+import { sayDollars, sayMinutes, sayMoney, sayPeople, sayTime } from "../lib/time.ts";
 import type { TripFrom } from "../lib/trip.ts";
 import { NO_TIMES, NO_TIMETABLE, leavesSoon, sayCapacity, sayDriveLeave, sayLeave, sayService, sayWhen } from "../lib/words.ts";
 
@@ -64,7 +64,7 @@ function Steps({ lines, end, place }: { lines: Line[]; end: number; place: strin
 }
 
 /** `fuel` is for the drive to a park & ride site. */
-function Fares({ fare, fuel }: { fare: number | null; fuel?: number }) {
+function Fares({ fare, people, fuel }: { fare: number | null; people: number; fuel?: number }) {
   if (fare === 0) return null;
   return (
     <section className="stack" aria-labelledby="fares">
@@ -74,10 +74,13 @@ function Fares({ fare, fuel }: { fare: number | null; fuel?: number }) {
           Fare not included. Part of this trip is outside Translink&rsquo;s flat fare, such as the airport train, which costs much more.
         </p>
       ) : (
-        <p>
-          {sayMoney(fare)} each way, so {sayMoney(fare * 2)} there and back. Changes between services are included if you tap on and off
-          with the same card.
-        </p>
+        <>
+          <p>
+            {sayMoney(fare)} each way for each person, so {sayMoney(fare * 2 * people)} there and back for {sayPeople(people)}. Changes between
+            services are included if you tap on and off with the same card. Each person needs their own card or device.
+          </p>
+          <p>Children under 5 travel free. Children aged 5 to 14 also travel free on weekends, with an orange child go card.</p>
+        </>
       )}
       {fuel && <p>Fuel for the drive to the car park is about {sayDollars(fuel)} more, there and back. That is our estimate for an average car.</p>}
       <a className="out" href={FARE_SOURCE} target="_blank" rel="noreferrer">
@@ -209,7 +212,7 @@ function Transit({ trip }: { trip: TripFrom }) {
       <Steps lines={linesOf(journey)} end={journey.end} place={trip.name} />
       <TheWayBack trip={trip} />
       <Live trip={trip} journey={journey} leave={journey.start} />
-      <Fares fare={journey.fare} />
+      <Fares fare={journey.fare} people={trip.people} />
       <Source />
     </div>
   );
@@ -253,7 +256,7 @@ function ParkAndRide({ trip, theme }: { trip: TripFrom; theme: Theme }) {
         </a>
         <TheWayBack trip={trip} ride={best} />
         <Live trip={trip} journey={best.journey} leave={best.leave} />
-        <Fares fare={best.journey.fare} fuel={fuelFor(best.km)} />
+        <Fares fare={best.journey.fare} people={trip.people} fuel={fuelFor(best.km)} />
         {others.map((ride, i) => (
           <details key={ride.lot.id} id={`site-${i + 2}`} className="reasons site" tabIndex={-1}>
             <summary>

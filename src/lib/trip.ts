@@ -12,10 +12,15 @@ export interface Trip {
   date: string;
   arrive: number;
   stay: number;
+  /** Everyone who pays a fare, in one car. */
+  people: number;
   /** Without a starting point there is nothing to compare, only parking to show. */
   from?: Origin;
 }
 export type TripFrom = Trip & { from: Origin };
+
+/** One average car has five seats. */
+export const MOST_PEOPLE = 5;
 
 /** The pages of one trip: the comparison itself, and the details of each option. */
 export const OPTIONS = ["park", "ride", "transit"] as const;
@@ -36,6 +41,7 @@ export function tripLink(trip: Trip, option?: Option): string {
     at: toClock(trip.arrive),
     stay: String(trip.stay),
   });
+  if (trip.people > 1) params.set("people", String(trip.people));
   if (trip.from) {
     params.set("from", roughly(trip.from.point).join(","));
     params.set("start", trip.from.name);
@@ -57,11 +63,13 @@ export function readTrip(query: string): Trip | null {
   const date = params.get("date") ?? "";
   const arrive = fromClock(params.get("at") ?? "");
   const stay = Number(params.get("stay"));
+  const people = Number(params.get("people") ?? 1);
   const name = readName(params.get("name"));
   const realDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date));
   if (!name || !to || !realDate || arrive === null) return null;
   if (!Number.isInteger(stay) || stay < 5 || stay > 1440) return null;
-  const trip: Trip = { name, to, date, arrive, stay };
+  if (!Number.isInteger(people) || people < 1 || people > MOST_PEOPLE) return null;
+  const trip: Trip = { name, to, date, arrive, stay, people };
   if (!params.has("from")) return trip;
   const from = readPoint(params.get("from")!);
   return from && { ...trip, from: { name: readName(params.get("start")) || "your starting point", point: roughly(from) } };

@@ -50,6 +50,8 @@ export function sayStay(minutes: number): string {
   return `${Number(hours.toFixed(2))} ${hours === 1 ? "hour" : "hours"}`;
 }
 
+export const sayPeople = (people: number): string => (people === 1 ? "1 person" : `${people} people`);
+
 /** 240 -> "4-hour limit" */
 export const sayLimit = (minutes: number): string =>
   minutes % 60 === 0 ? `${minutes / 60}-hour limit` : `${minutes}-minute limit`;

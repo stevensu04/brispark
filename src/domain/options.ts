@@ -174,7 +174,7 @@ export interface Total {
   kind: "park" | "ride" | "transit";
   /** One way. */
   minutes: number;
-  /** For the whole visit: fuel, and parking or the fare there and back. Null when we do not know the fare. */
+  /** For the whole visit and everyone on it: fuel, and parking or the fares there and back. Null when we do not know the fare. */
   dollars: number | null;
   /** Some drivers pay more than `dollars`. */
   orMore?: boolean;
@@ -216,8 +216,8 @@ export function badges(totals: readonly Total[], complete: boolean): Record<Tota
 }
 
 /**
- * What an hour of travel is worth. Australian transport planners count private travel time as 40% of average
- * full-time pay, which is about this much. https://www.atap.gov.au/parameter-values/road-transport/3-travel-time
+ * What an hour of one person's travel is worth. Australian transport planners count private travel time as 40% of
+ * average full-time pay, for each person in the car, which is about this much. https://www.atap.gov.au/parameter-values/road-transport/3-travel-time
  */
 export const HOUR_WORTH = 20;
 /** A drive in heavy traffic takes about this much longer than on an empty road. */
@@ -236,11 +236,11 @@ export interface Answer {
  * Drive, or ride? The option that costs least when time counts as money too. Null when we know too
  * little to say: a wrong answer is worse than none.
  */
-export function answer(totals: readonly Total[], complete: boolean): Answer | null {
+export function answer(totals: readonly Total[], complete: boolean, people: number): Answer | null {
   const priced = complete ? allPriced(totals) : null;
   if (!priced?.length) return null;
-  // The money is for both ways, so the time is too. We expect the way back to take as long.
-  const cost = (t: Priced, slower = 0) => t.dollars + ((t.minutes + (t.drive ?? 0) * slower) / 60) * 2 * HOUR_WORTH;
+  // The money is for both ways and for everyone, so the time is too. We expect the way back to take as long.
+  const cost = (t: Priced, slower = 0) => t.dollars + ((t.minutes + (t.drive ?? 0) * slower) / 60) * 2 * people * HOUR_WORTH;
   const best = least(priced, cost);
   const inTraffic = least(priced, (t) => cost(t, HEAVY_TRAFFIC));
   return {

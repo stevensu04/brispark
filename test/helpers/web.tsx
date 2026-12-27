@@ -76,7 +76,7 @@ afterEach(() => {
 });
 
 export const trip = (over: Partial<Trip> = {}): string =>
-  tripLink({ name: "South Bank", to: [-27.4776, 153.0215], date: "2027-01-13", arrive: 570, stay: 180, ...over });
+  tripLink({ name: "South Bank", to: [-27.4776, 153.0215], date: "2027-01-13", arrive: 570, stay: 180, people: 1, ...over });
 
 /** A start and destination a little different each time, so no test sees another's remembered answer. */
 let started = 0;
