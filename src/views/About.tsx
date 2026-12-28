@@ -2,7 +2,7 @@ import { DataTag, EaseLabel } from "../components/Labels.tsx";
 import { BRAND } from "../config/brand.ts";
 import { BRISPULSE } from "../domain/brispulse.ts";
 import { FUEL_PER_KM, HOUR_WORTH } from "../domain/options.ts";
-import { FARE_SOURCE } from "../domain/journey.ts";
+import { CHANGE_MINUTES, FARE_SOURCE } from "../domain/journey.ts";
 
 export function About() {
   return (
@@ -52,10 +52,15 @@ export function About() {
         </li>
         <li>
           <strong>Park &amp; ride</strong> looks only at sites in the first half of your drive. Without that rule, the quickest answer is
-          always to drive nearly all the way. We check timetables for the two most promising sites and show the quicker one.
+          always to drive nearly all the way. We check timetables for the two most promising sites, and put first the one that is better overall, counting
+          time, fuel and changes. The details show both.
         </li>
         <li>
           <strong>Transit all the way</strong> includes walking, waiting and changing.
+        </li>
+        <li>
+          When we choose between services or car parks, each change counts as {CHANGE_MINUTES} minutes longer, because you might miss the next
+          service. The times we show do not include that.
         </li>
         <li>
           Times are door to door, and drives are timed on empty roads. In traffic, leave earlier than the time we give. Both ways of driving allow 5 minutes to park. At UQ, where the walk depends on your zone, we allow 10

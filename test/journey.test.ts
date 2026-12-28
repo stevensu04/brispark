@@ -51,6 +51,16 @@ describe("choosing a trip", () => {
     // 8:15 to 9:14, over 8:04 to 9:04 and the slower 8:21 to 9:29.
     expect(pickJourney(trips, 570)!.start).toBe(495);
   });
+  it("prefers a direct train to one a minute quicker with a change", () => {
+    // Cleveland to Fortitude Valley: both leave at 7:34 am, and the direct train gets there at 8:53, not 8:52.
+    const [ride, walk] = [trips[0]!.steps[1]!, trips[0]!.steps[0]!];
+    const change = { ...trips[0]!, start: 454, end: 532, steps: [walk, ride, walk, ride, walk] };
+    const direct = { ...change, end: 533, steps: [walk, ride, walk] };
+    expect(pickJourney([change, direct], 540)).toBe(direct);
+    expect(pickWayBack([change, direct], 450)!.journey).toBe(direct);
+    // Ten minutes is worth a change.
+    expect(pickJourney([change, { ...direct, start: 444 }], 540)).toBe(change);
+  });
   it("never picks one that arrives late", () => {
     expect(pickJourney(trips, 545)!.end).toBe(544);
     expect(pickJourney(trips, 500)).toBeNull();

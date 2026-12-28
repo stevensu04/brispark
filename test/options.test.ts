@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHECKED_SITES } from "../src/domain/checked.ts";
 import { metresBetween, type Point } from "../src/domain/geo.ts";
-import { answer, badges, fuelFor, headline, lotsToTry, parkDollars, parkMinutes, parkTarget, rideFrom, rideMinutes, shortlist, type Total } from "../src/domain/options.ts";
+import type { Journey, Step } from "../src/domain/journey.ts";
+import { answer, badges, fuelFor, headline, lotsToTry, parkDollars, parkMinutes, parkTarget, rankRides, rideFrom, rideMinutes, shortlist, type Total } from "../src/domain/options.ts";
 import type { MaybeFree } from "../src/domain/nearby.ts";
 import type { Lot } from "../src/domain/types.ts";
-import { endsLate, sayCharged, sayDriveLeave, sayLeave, sayWhen } from "../src/lib/words.ts";
+import { endsLate, sayCharged, sayDriveLeave, sayLeave, sayOther, sayWhen } from "../src/lib/words.ts";
 
 const lots: Lot[] = JSON.parse(readFileSync("test/fixtures/site-data/osm/lots.json", "utf8"));
 const kallangur: Point = [-27.251, 152.993];
@@ -22,7 +23,7 @@ describe("choosing park & ride sites", () => {
   });
   it("leaves out the second half of the drive, and sites no road reaches", () => {
     const drives = near.map((_, i) => (i === 0 ? null : drive(i < 4 ? 10 : 20)));
-    const chosen = shortlist(near, drives, 30, southBank);
+    const chosen = shortlist(near, drives, 30, southBank, 1);
     expect(chosen).toHaveLength(2);
     for (const { lot, ...rest } of chosen) {
       expect(rest).toEqual({ drive: 10, km: 10 });
@@ -30,12 +31,61 @@ describe("choosing park & ride sites", () => {
     }
   });
   it("prefers the site that gets closer for the same drive", () => {
-    const [first, second] = shortlist(near, near.map(() => drive(10)), 30, southBank);
+    const [first, second] = shortlist(near, near.map(() => drive(10)), 30, southBank, 1);
     const left = (lot: Lot) => metresBetween(lot.points[0]!, southBank);
     expect(left(first!.lot)).toBeLessThanOrEqual(left(second!.lot) + 500);
   });
   it("has nothing to offer when every site is past halfway", () => {
-    expect(shortlist(near, near.map(() => drive(20)), 30, southBank)).toEqual([]);
+    expect(shortlist(near, near.map(() => drive(20)), 30, southBank, 1)).toEqual([]);
+  });
+
+  // Real drives from Kallangur, whose own trains are a few minutes away.
+  const named = (name: string) => near.find((lot) => lot.name === `${name} park 'n' ride`)!;
+  const real = { Petrie: [3, 2], Kallangur: [4, 2], "Bald Hills": [9, 10], Strathpine: [9, 8], Carseldine: [12, 14], "Aspley bus station": [12, 15] } as const;
+  const names = Object.keys(real) as (keyof typeof real)[];
+  const choose = (people: number) =>
+    shortlist(names.map(named), names.map((name) => ({ minutes: real[name][0], km: real[name][1] })), 26, southBank, people).map(({ lot }) => lot.name);
+  it("looks at the station near home before one that is a long drive in", () => {
+    expect(choose(1)[0]).toBe("Petrie park 'n' ride");
+    expect(choose(1)).not.toContain("Aspley bus station park 'n' ride");
+  });
+  it("does not send a family from Robina up the motorway to Pimpama", () => {
+    const real = { Robina: [2, 2], Nerang: [10, 12], Helensvale: [15, 21], Coomera: [20, 29], Pimpama: [23, 33], Ormeau: [25, 37] } as const;
+    const some = Object.keys(real).map((name) => lots.find((lot) => lot.name === `${name} park 'n' ride`)!);
+    const chosen = shortlist(some, Object.values(real).map(([minutes, km]) => ({ minutes, km })), 53, [-27.4723, 153.0175], 3);
+    expect(chosen.map(({ lot }) => lot.name)).toEqual(["Robina park 'n' ride", "Nerang park 'n' ride"]);
+  });
+  it("asks about two different places, not two car parks of one station", () => {
+    // Phillips Lane is beside Petrie station, and Strathpine is the next station but one.
+    const [a, b] = [named("Petrie"), named("Phillips Lane")];
+    const far = named("Strathpine");
+    expect(shortlist([a, b, far], [drive(3), drive(3), drive(9)], 26, southBank, 1).map(({ lot }) => lot)).toEqual([b, far]);
+    expect(shortlist([a, b], [drive(3), drive(3)], 26, southBank, 1)).toHaveLength(2); // better than none
+  });
+});
+
+describe("choosing between two park & ride trips", () => {
+  const step = (vehicle: Step["vehicle"]) => ({ vehicle, line: null }) as Step;
+  /** Door to door, with this many services. */
+  const ride = (minutes: number, driving: number, km: number, services: number) =>
+    rideFrom(
+      { lot: { ...lots[0]!, name: `${minutes}` }, drive: driving, km },
+      { start: 480, end: 480 + minutes - driving - 5, walk: 5, fare: 0.5, steps: Array(services).fill(step("Train")) } as Journey,
+    );
+  const best = (people: number, ...rides: ReturnType<typeof ride>[]) => rideMinutes(rankRides(rides, people)[0]!);
+  it("does not drive 25 minutes further to save five", () => {
+    expect(best(1, ride(108, 25, 37, 2), ride(113, 2, 2, 2))).toBe(113); // Robina to the museum
+  });
+  it("gives up a few minutes for fewer changes, but not many", () => {
+    expect(best(1, ride(62, 9, 10, 3), ride(64, 9, 10, 1))).toBe(64);
+    expect(best(1, ride(62, 9, 10, 3), ride(80, 9, 10, 1))).toBe(62);
+  });
+  it("counts everyone's time, but one car's fuel", () => {
+    const rides = [ride(105, 31, 40, 1), ride(114, 17, 19, 1)]; // Caloundra to the city
+    expect([best(1, ...rides), best(4, ...rides)]).toEqual([114, 105]);
+  });
+  it("says what the other one is", () => {
+    expect(sayOther(ride(66, 9, 8, 2))).toBe("Or park at 66, then 2 trains: 1 h 6 min");
   });
 });
 

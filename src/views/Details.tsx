@@ -1,5 +1,5 @@
 import { ArrowUpRight, Bus, CarFront, CircleParking, Footprints, Ship, TrainFront, TramFront, type LucideIcon } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { BrisPulseLink } from "../components/BrisPulseLink.tsx";
 import { DataTag } from "../components/Labels.tsx";
 import { directionsLink } from "../components/StreetCard.tsx";
@@ -12,7 +12,7 @@ import { centreOf, fuelFor, PARKING_MINUTES, rideMinutes, type Ride } from "../d
 import type { Theme } from "../lib/theme.ts";
 import { sayDollars, sayMinutes, sayMoney, sayPeople, sayTime } from "../lib/time.ts";
 import type { TripFrom } from "../lib/trip.ts";
-import { NO_TIMES, NO_TIMETABLE, leavesSoon, sayCapacity, sayDriveLeave, sayLeave, sayService, sayWhen } from "../lib/words.ts";
+import { NO_TIMES, NO_TIMETABLE, leavesSoon, sayCapacity, sayDriveLeave, sayLeave, sayService, sayThen, sayWhen } from "../lib/words.ts";
 
 const TripMap = lazy(() => import("../components/TripMap.tsx"));
 
@@ -235,37 +235,50 @@ export function RideDetails({ trip, theme }: { trip: TripFrom; theme: Theme }) {
 
 function ParkAndRide({ trip, theme }: { trip: TripFrom; theme: Theme }) {
   const { rides, retry } = useComparison(trip);
+  const [chosen, setChosen] = useState(0);
   if (rides.status !== "ready") return <Problem load={rides} retry={retry} />;
-  const [best, ...others] = rides.value;
-  if (!best) return <p className="notice">No park &amp; ride site we know of suits this trip.</p>;
+  const ride = rides.value[chosen];
+  if (!ride) return <p className="notice">No park &amp; ride site we know of suits this trip.</p>;
+  const choice = rides.value.length > 1;
   return (
     <div className="results">
       <div className="stack">
-        <section id="site-1" className="stack site" tabIndex={-1} aria-label={best.lot.name}>
-          <RideSteps ride={best} trip={trip} />
+        {choice && (
+          <section className="stack" aria-labelledby="sites">
+            <h2 id="sites">Where to leave your car</h2>
+            <p>The first is better overall, counting time, fuel and changes. Choose the other if it suits you more, or if you expect the first to be full.</p>
+            <div className="choices" role="group" aria-labelledby="sites">
+              {rides.value.map((site, i) => (
+                <button key={site.lot.id} id={`site-${i + 1}`} type="button" aria-pressed={i === chosen} onClick={() => setChosen(i)}>
+                  <span className="number">{i + 1}</span>
+                  <span>
+                    {site.lot.name}
+                    <span className="small secondary sub">
+                      Drive {sayMinutes(site.drive)}, {sayThen(site)}: {sayMinutes(rideMinutes(site))}
+                    </span>
+                    <span className="small secondary sub">{sayCapacity(site.lot)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        <section id="steps" className="stack site" tabIndex={-1} aria-label={ride.lot.name}>
+          <RideSteps ride={ride} trip={trip} />
         </section>
         <p>
-          {sayCapacity(best.lot)}. No live space count exists for this car park. Popular ones fill early on weekdays.
+          {sayCapacity(ride.lot)}. No live space count exists for this car park. Popular ones fill early on weekdays.
         </p>
         <p>
           We know of no parking fee here, but check the signs. Cars may stay from the first service of the day to the last.
         </p>
-        <a className="out" href={directionsLink(centreOf(best.lot))} target="_blank" rel="noreferrer">
-          Directions to {best.lot.name}
+        <a className="out" href={directionsLink(centreOf(ride.lot))} target="_blank" rel="noreferrer">
+          Directions to {ride.lot.name}
           <ArrowUpRight size={16} aria-hidden="true" />
         </a>
-        <TheWayBack trip={trip} ride={best} />
-        <Live trip={trip} journey={best.journey} leave={best.leave} />
-        <Fares fare={best.journey.fare} people={trip.people} fuel={fuelFor(best.km)} />
-        {others.map((ride, i) => (
-          <details key={ride.lot.id} id={`site-${i + 2}`} className="reasons site" tabIndex={-1}>
-            <summary>
-              If it is full: {ride.lot.name}, {sayMinutes(rideMinutes(ride))}
-            </summary>
-            <RideSteps ride={ride} trip={trip} />
-            <p>{sayCapacity(ride.lot)}.</p>
-          </details>
-        ))}
+        <TheWayBack trip={trip} ride={ride} />
+        <Live trip={trip} journey={ride.journey} leave={ride.leave} />
+        <Fares fare={ride.journey.fare} people={trip.people} fuel={fuelFor(ride.km)} />
         <p className="small secondary">
           <DataTag kind="Location only" /> Car parks from OpenStreetMap. Drive times don&rsquo;t include traffic.
         </p>
@@ -276,7 +289,7 @@ function ParkAndRide({ trip, theme }: { trip: TripFrom; theme: Theme }) {
           to={trip.to}
           name={trip.name}
           from={trip.from}
-          pins={rides.value.map((ride, i) => ({ label: `${i + 1}: ${ride.lot.name}`, text: String(i + 1), point: centreOf(ride.lot), card: `site-${i + 1}` }))}
+          pins={rides.value.map(({ lot }, i) => ({ label: `${i + 1}: ${lot.name}`, text: String(i + 1), point: centreOf(lot), card: choice ? `site-${i + 1}` : "steps" }))}
           theme={theme}
         />
       </Suspense>

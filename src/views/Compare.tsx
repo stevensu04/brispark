@@ -12,7 +12,7 @@ import type { Journey } from "../domain/journey.ts";
 import type { Theme } from "../lib/theme.ts";
 import { sayDollars, sayMinutes, sayMoney, sayPeople } from "../lib/time.ts";
 import { tripLink, type Option, type TripFrom } from "../lib/trip.ts";
-import { NO_PARKING, NO_TIMES, NO_TIMETABLE, endsLate, hasPassed, leavesSoon, sayCapacity, sayCharged, sayDriveLeave, sayLeave, sayRoute, sayStreets } from "../lib/words.ts";
+import { NO_PARKING, NO_TIMES, NO_TIMETABLE, endsLate, hasPassed, leavesSoon, sayCapacity, sayCharged, sayDriveLeave, sayLeave, sayOther, sayRoute, sayStreets, sayThen } from "../lib/words.ts";
 
 const TripMap = lazy(() => import("../components/TripMap.tsx"));
 
@@ -22,7 +22,7 @@ const DETAILS: Record<Option, string> = { park: "Parking details", ride: "Park &
 
 /** Always these five, in this order, so the cards can be read across. */
 interface Facts {
-  how: string;
+  how: ReactNode;
   time: ReactNode;
   cost: ReactNode;
   walking: ReactNode;
@@ -33,7 +33,6 @@ type Card = { state: "loading" } | { state: "none"; why: string } | { state: "fa
 
 const Sub = ({ children }: { children: ReactNode }) => <span className="small secondary sub">{children}</span>;
 
-const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
 const returnFare = (oneWay: number | null, people: number, fuel = 0) => (oneWay === null ? null : oneWay * 2 * people + fuel);
 const sayFuel = (fuel: number) => `Fuel about ${sayDollars(fuel)}, there and back`;
 
@@ -108,7 +107,7 @@ function parkCard(trip: TripFrom, { park, drives }: Comparison): Card {
 function rideCard(trip: TripFrom, { drives, rides }: Comparison): Card {
   if (rides.status === "loading") return { state: "loading" };
   if (rides.status !== "ready") return { state: "none", why: rides.status === "no-timetable" ? NO_TIMETABLE : NO_TIMES };
-  const ride = rides.value[0];
+  const [ride, other] = rides.value;
   if (!ride) {
     const sites = drives.status === "ready" ? drives.value.sites : [];
     return {
@@ -122,7 +121,12 @@ function rideCard(trip: TripFrom, { drives, rides }: Comparison): Card {
   return {
     state: "facts",
     facts: {
-      how: `Drive ${sayMinutes(ride.drive)} and leave your car at ${ride.lot.name}, then ${lowerFirst(sayRoute(ride.journey))}`,
+      how: (
+        <>
+          Drive {sayMinutes(ride.drive)} and leave your car at {ride.lot.name}, {sayThen(ride)}
+          {other && <Sub>{sayOther(other)}</Sub>}
+        </>
+      ),
       time: <>{sayMinutes(rideMinutes(ride))}<Sub>{sayDriveLeave(trip, ride.leave)}</Sub></>,
       cost: <Fare oneWay={ride.journey.fare} people={trip.people} fuel={fuelFor(ride.km)} />,
       walking: `About ${ride.journey.walk} min`,

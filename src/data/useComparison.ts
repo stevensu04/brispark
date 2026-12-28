@@ -4,7 +4,7 @@ import type { Point } from "../domain/geo.ts";
 import { holidayDuring } from "../domain/holidays.ts";
 import { pickJourney, pickWayBack, type Journey, type WayBack } from "../domain/journey.ts";
 import { findNearby } from "../domain/nearby.ts";
-import { centreOf, lotsToTry, parkTarget, rideFrom, rideMinutes, shortlist, type Drive, type ParkTarget, type Ride, type Site } from "../domain/options.ts";
+import { centreOf, lotsToTry, parkTarget, rankRides, rideFrom, shortlist, type Drive, type ParkTarget, type Ride, type Site } from "../domain/options.ts";
 import type { Lot } from "../domain/types.ts";
 import type { TripFrom } from "../lib/trip.ts";
 import { loadLots } from "./council.ts";
@@ -37,7 +37,7 @@ async function loadDrives(trip: TripFrom, target: Point | null): Promise<Drives>
   const lots = lotsToTry(await loadLots(), trip.from.point, trip.to);
   // One request answers every drive: to the destination, to the parking there, and to each site.
   const [whole, toTarget, ...toLots] = await drivesFrom(trip.from.point, [trip.to, target ?? trip.to, ...lots.map(centreOf)]);
-  return { whole: whole ?? null, target: toTarget ?? null, sites: shortlist(lots, toLots, whole?.minutes ?? Infinity, trip.to) };
+  return { whole: whole ?? null, target: toTarget ?? null, sites: shortlist(lots, toLots, whole?.minutes ?? Infinity, trip.to, trip.people) };
 }
 
 const loadTransit = async (trip: TripFrom): Promise<Journey | null> =>
@@ -53,7 +53,7 @@ async function loadRides(trip: TripFrom, sites: Drives["sites"]): Promise<Ride[]
       return journey && rideFrom(site, journey);
     }),
   );
-  return rides.filter((ride) => ride !== null).sort((a, b) => rideMinutes(a) - rideMinutes(b));
+  return rankRides(rides.filter((ride) => ride !== null), trip.people);
 }
 
 /** The trip back once the stay is over: to the starting point, or to the car park where the car is. */

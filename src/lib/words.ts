@@ -1,6 +1,7 @@
 import type { NoParking } from "../data/useComparison.ts";
 import type { Journey, Step } from "../domain/journey.ts";
 import type { Cost } from "../domain/cost.ts";
+import { rideMinutes, type Ride } from "../domain/options.ts";
 import type { Parked } from "../domain/parking.ts";
 import type { Lot } from "../domain/types.ts";
 import type { Trip } from "./trip.ts";
@@ -62,6 +63,14 @@ export function sayRoute(journey: Journey): string {
   const text = groups.map(({ name, count }) => (count === 1 ? name : `${count} ${name}${name === "bus" ? "es" : "s"}`)).join(", ");
   return text[0]!.toUpperCase() + text.slice(1);
 }
+
+const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
+
+/** "then train, bus 220" */
+export const sayThen = (ride: Ride): string => `then ${lowerFirst(sayRoute(ride.journey))}`;
+
+/** "Or park at Strathpine park 'n' ride, then 2 trains: 1 h 6 min" */
+export const sayOther = (ride: Ride): string => `Or park at ${ride.lot.name}, ${sayThen(ride)}: ${sayMinutes(rideMinutes(ride))}`;
 
 export function hasPassed(trip: Trip, leave: number): boolean {
   const now = brisbaneNow();

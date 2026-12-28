@@ -35,7 +35,7 @@ describe("the comparison", () => {
     expect(within(park).getByText("Fastest")).toBeTruthy();
     expect(within(transit).getByText("Cheapest")).toBeTruthy();
     expect(within(ride).queryByText("Cheapest")).toBeNull(); // the same fare, but it needs fuel
-    expect(ride.textContent).toMatch(/Drive \d+ min and leave your car at .+, then /);
+    expect(ride.textContent).toMatch(/Drive \d+ min and leave your car at .+, then 2 trainsOr park at .+, then 2 trains: 1 h \d+ min/);
     expect(container.textContent).toContain("Drive times don’t include traffic");
     expect((await screen.findByTestId("map")).textContent).toMatch(/Park nearby: .+\|Park & ride: /);
     await accessible(container);
@@ -167,12 +167,32 @@ describe("option details", () => {
     const { container } = open(trip(start()).replace("compare?", "compare/ride?"));
     expect((await screen.findAllByText(/^Drive to /)).length).toBeGreaterThan(0);
     expect(container.textContent).toMatch(/No live space count exists for this car park\. Popular ones fill early on weekdays\./);
-    expect(screen.getByText(/^If it is full: /)).toBeTruthy();
     expect(container.textContent).toContain("$0.50 each way for each person, so $1.00 there and back for 1 person.");
     expect(container.textContent).toMatch(/Fuel for the drive to the car park is about \$\d more, there and back\./);
     await accessible(container);
     await userEvent.setup().click(screen.getByRole("link", { name: "Compare all options" }));
     expect(await screen.findByRole("heading", { name: "Getting to South Bank" })).toBeTruthy();
+  });
+
+  it("shows both car parks, and plans the whole trip for the one you choose", async () => {
+    const { container } = open(trip(start()).replace("compare?", "compare/ride?"));
+    const choice = await screen.findByRole("group", { name: "Where to leave your car" });
+    const [first, second] = within(choice).getAllByRole("button");
+    const lotOf = (button: HTMLElement) => /^\d(.+park 'n' ride)Drive \d+ min, then 2 trains: 1 h \d+ min/.exec(button.textContent!)![1]!;
+    const pressed = () => [first, second].map((button) => button!.getAttribute("aria-pressed"));
+    expect(pressed()).toEqual(["true", "false"]);
+    expect(screen.getByRole("link", { name: `Directions to ${lotOf(first!)}` })).toBeTruthy();
+    await userEvent.setup().click(second!);
+    expect(pressed()).toEqual(["false", "true"]);
+    expect(screen.getByText(`Drive to ${lotOf(second!)}`)).toBeTruthy();
+    expect(screen.getByRole("link", { name: `Directions to ${lotOf(second!)}` })).toBeTruthy();
+    // The way back is to that car park, and is only asked for once it is chosen.
+    const back = screen.getByRole("region", { name: "The way back" });
+    expect(await within(back).findByText(/^Leave at/)).toBeTruthy();
+    const asked = network.asked.filter((url) => url.searchParams.get("arriveBy") === "false" && url.pathname.endsWith("plan"));
+    expect(new Set(asked.map((url) => url.searchParams.get("toPlace"))).size).toBe(asked.length);
+    expect(asked).toHaveLength(2);
+    await accessible(container);
   });
 
   it("lists every step of the public transport trip", async () => {

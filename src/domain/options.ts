@@ -1,7 +1,7 @@
 import { sayMinutes } from "../lib/time.ts";
 import { siteWalk, type NearbySite } from "./checked.ts";
 import { metresBetween, type Point } from "./geo.ts";
-import type { Journey } from "./journey.ts";
+import { changing, type Journey } from "./journey.ts";
 import type { Cost } from "./cost.ts";
 import { rank, type Ease, type MaybeFree, type Suggestion } from "./nearby.ts";
 import { parkedFor, type Parked } from "./parking.ts";
@@ -22,6 +22,17 @@ export interface Drive {
 export const FUEL_PER_KM = 0.21;
 /** Whole dollars, there and back: closer than that would claim to know the car. */
 export const fuelFor = (km: number): number => Math.max(1, Math.round(km * 2 * FUEL_PER_KM));
+
+/**
+ * What an hour of one person's travel is worth. Australian transport planners count private travel time as 40% of
+ * average full-time pay, for each person in the car, which is about this much. https://www.atap.gov.au/parameter-values/road-transport/3-travel-time
+ */
+export const HOUR_WORTH = 20;
+/**
+ * Money and time in one sum, to compare trips by. The dollars are for both ways and for everyone, so the minutes,
+ * which are for one way, are too. We expect the way back to take as long.
+ */
+const worth = (dollars: number, minutes: number, people: number): number => dollars + (minutes / 60) * 2 * people * HOUR_WORTH;
 
 /** Parking at the destination: the one place we would send this driver. */
 export interface ParkTarget {
@@ -137,20 +148,32 @@ export interface Site {
 }
 
 /**
+ * A guess at the ride, to compare sites by: every one also has the same waiting and walking to add. Four times as far
+ * takes about twice as long, because long trips use faster services. Fitted to real timetables for 14 trips.
+ */
+const guessRide = (metres: number): number => 11 * Math.sqrt(metres / 1000);
+/** Sites closer together than this share their trains and buses, so asking about both tells us little. */
+const SAME_PLACE = 2_000;
+
+/**
  * The two sites worth asking the trip planner about.
  *
  * Only the first half of the drive counts. Without that rule the quickest answer is always to
  * drive nearly all the way in and change for the last stop, which avoids neither traffic nor parking.
- * The rest of the trip is guessed at 30 km/h in a straight line. On eight trips across the region this
- * chose as well as working out every site's real timetable did.
+ *
+ * Trains leave each station a few minutes apart, so driving further along the line saves little time and
+ * costs fuel. On those 14 trips, for one person, the better of the two was on average less than $1 worse,
+ * in time and money, than the best site we found, and never more than $6.
  */
-export function shortlist(lots: readonly Lot[], drives: readonly (Drive | null)[], wholeDrive: number, to: Point): Site[] {
-  const guess = ({ lot, drive }: Site) => drive + metresBetween(centreOf(lot), to) / 500;
-  return lots
+export function shortlist(lots: readonly Lot[], drives: readonly (Drive | null)[], wholeDrive: number, to: Point, people: number): Site[] {
+  const guess = ({ lot, drive, km }: Site) => worth(fuelFor(km), drive + guessRide(metresBetween(centreOf(lot), to)), people);
+  const [first, ...rest] = lots
     .flatMap((lot, i) => (drives[i] ? [{ lot, drive: drives[i].minutes, km: drives[i].km }] : []))
     .filter(({ drive }) => drive <= wholeDrive / 2)
-    .sort((a, b) => guess(a) - guess(b))
-    .slice(0, 2);
+    .sort((a, b) => guess(a) - guess(b));
+  if (!first) return [];
+  const second = rest.find(({ lot }) => metresBetween(centreOf(lot), centreOf(first.lot)) >= SAME_PLACE) ?? rest[0];
+  return second ? [first, second] : [first];
 }
 
 export interface Ride extends Site {
@@ -167,6 +190,11 @@ export const rideFrom = (site: Site, journey: Journey): Ride => ({
 
 /** Door to door. */
 export const rideMinutes = (ride: Ride): number => ride.journey.end - ride.leave;
+/** Best first: the least time, fuel and changes. The fare is the same from every site, so it is left out. */
+export function rankRides(rides: readonly Ride[], people: number): Ride[] {
+  const cost = (ride: Ride) => worth(fuelFor(ride.km), rideMinutes(ride) + changing(ride.journey), people);
+  return [...rides].sort((a, b) => cost(a) - cost(b));
+}
 export const parkMinutes = (target: ParkTarget, drive: number): number => drive + PARKING_MINUTES + target.walk;
 
 /** What the summary compares. */
@@ -215,11 +243,6 @@ export function badges(totals: readonly Total[], complete: boolean): Record<Tota
   return result;
 }
 
-/**
- * What an hour of one person's travel is worth. Australian transport planners count private travel time as 40% of
- * average full-time pay, for each person in the car, which is about this much. https://www.atap.gov.au/parameter-values/road-transport/3-travel-time
- */
-export const HOUR_WORTH = 20;
 /** A drive in heavy traffic takes about this much longer than on an empty road. */
 const HEAVY_TRAFFIC = 0.5;
 
@@ -239,8 +262,7 @@ export interface Answer {
 export function answer(totals: readonly Total[], complete: boolean, people: number): Answer | null {
   const priced = complete ? allPriced(totals) : null;
   if (!priced?.length) return null;
-  // The money is for both ways and for everyone, so the time is too. We expect the way back to take as long.
-  const cost = (t: Priced, slower = 0) => t.dollars + ((t.minutes + (t.drive ?? 0) * slower) / 60) * 2 * people * HOUR_WORTH;
+  const cost = (t: Priced, slower = 0) => worth(t.dollars, t.minutes + (t.drive ?? 0) * slower, people);
   const best = least(priced, cost);
   const inTraffic = least(priced, (t) => cost(t, HEAVY_TRAFFIC));
   return {
