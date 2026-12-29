@@ -1,6 +1,6 @@
 {
   "forecast": {
-    "from": "2026-12-28",
+    "from": "2026-12-29",
     "to": "2027-03-31",
     "hours": [
       7,
@@ -636,7 +636,6 @@
     ],
     "dateRepair": "swapped",
     "publicHolidays": {
-      "2026-12-28": "Boxing Day holiday",
       "2027-01-01": "New Year's Day",
       "2027-01-26": "Australia Day",
       "2027-03-26": "Good Friday",
@@ -663,16 +662,16 @@
     "total": 150,
     "source": {
       "url": "https://www.openstreetmap.org/copyright",
-      "fetched": "2026-12-28",
+      "fetched": "2026-12-29",
       "licence": "ODbL 1.0"
     }
   },
-  "built": "2026-12-28",
+  "built": "2026-12-29",
   "brispulse": {
-    "routes": 565,
+    "routes": 562,
     "source": {
       "url": "https://brispulse.onrender.com/",
-      "fetched": "2026-12-28"
+      "fetched": "2026-12-29"
     }
   }
 }
