@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type RefObject } from "react";
 import { CheckedCard } from "../components/CheckedCard.tsx";
 import { FreeCard, StreetCard } from "../components/StreetCard.tsx";
 import type { Pin } from "../components/TripMap.tsx";
@@ -8,11 +8,12 @@ import type { Council } from "../data/council.ts";
 import { useCouncil } from "../data/useCouncil.ts";
 import { checkedNear } from "../domain/checked.ts";
 import { holidayDuring } from "../domain/holidays.ts";
-import { findNearby, rank, type LeftOut, type Nearby, type Order } from "../domain/nearby.ts";
-import { sayDate, sayMoney } from "../lib/time.ts";
+import { findNearby, missingStreets, noLongerListed, rank, streetOf, type LeftOut, type LeftOutZone, type Nearby, type Order } from "../domain/nearby.ts";
+import type { Zone } from "../domain/types.ts";
+import { sayDate, sayLimit, sayMinutes, sayMoney, sayStay } from "../lib/time.ts";
 import type { Theme } from "../lib/theme.ts";
 import type { Trip } from "../lib/trip.ts";
-import { sayStreets } from "../lib/words.ts";
+import { lowerFirst, sayStreets } from "../lib/words.ts";
 
 const TripMap = lazy(() => import("../components/TripMap.tsx"));
 
@@ -24,26 +25,37 @@ const ORDERS: { order: Order; label: string }[] = [
 const FIRST = 3;
 
 const WHY: Record<LeftOut, string> = {
-  "too-long": "have a time limit shorter than your stay plus the walk there and back",
-  banned: "ban parking for part of the time you need",
-  "outside-hours": "start charging after you would park, and have no forecast for that time",
-  "public-holiday": "have no public holiday information",
-  "no-forecast": "have no forecast for that hour",
-  unusable: "have signs or prices we could not confirm, or are not for cars",
-  "no-price": "have no published price for that time",
+  "too-long": "Time limit shorter than your stay plus the walk there and back",
+  banned: "Parking banned for part of the time you need",
+  "outside-hours": "Meters start charging after you would park, and we have no forecast for that time",
+  "public-holiday": "No public holiday information",
+  "no-forecast": "No forecast for that hour",
+  unusable: "Signs or prices we could not confirm, or not for cars",
+  "no-price": "No published price for that time",
 };
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function Results({ trip, theme }: { trip: Trip; theme: Theme }) {
+/** The streets last shown near a place, so that after a change of trip we can say what became of them. */
+export interface Seen {
+  to: Trip["to"];
+  zones: Zone[];
+}
+interface Props {
+  trip: Trip;
+  theme: Theme;
+  seen: RefObject<Seen | null>;
+}
+
+export function Results({ trip, ...rest }: Props) {
   return (
-    <TripPage trip={trip} title={`Parking near ${trip.name}`} back={!!trip.from}>
-      <Parking trip={trip} theme={theme} />
+    <TripPage trip={trip} title={`Parking near ${trip.name}`} option="park">
+      <Parking trip={trip} {...rest} />
     </TripPage>
   );
 }
 
-function Parking({ trip, theme }: { trip: Trip; theme: Theme }) {
+function Parking({ trip, theme, seen }: Props) {
   const [state, retry] = useCouncil(trip.date);
   const [order, setOrder] = useState<Order>("easiest");
   const [showAll, setShowAll] = useState(false);
@@ -58,6 +70,14 @@ function Parking({ trip, theme }: { trip: Trip; theme: Theme }) {
   const shown = showAll ? streets : streets.slice(0, FIRST);
   const free = nearby?.maybeFree ?? [];
   const shownFree = allFree ? free : free.slice(0, FIRST);
+
+  // Read once, before this page writes its own streets there.
+  const [before] = useState(() => (seen.current?.to.join() === trip.to.join() ? seen.current.zones : []));
+  const gone = useMemo(() => (nearby ? noLongerListed(before, nearby) : []), [nearby, before]);
+  const showing = [...shown, ...shownFree].map(({ zone }) => zone);
+  useEffect(() => {
+    if (nearby) seen.current = { to: trip.to, zones: showing };
+  }, [nearby, showing.map(({ id }) => id).join()]);
 
   const pins: Pin[] = [
     ...sites.map((site) => ({ label: site.name, text: "P", point: site.point })),
@@ -90,6 +110,7 @@ function Parking({ trip, theme }: { trip: Trip; theme: Theme }) {
               </button>
             </div>
           )}
+          {nearby && gone.length > 0 && (streets.length > 0 || free.length > 0) && <Gone streets={gone} />}
           {council && nearby && streets.length === 0 && free.length === 0 && <NoStreets council={council} nearby={nearby} trip={trip} hasSites={sites.length > 0} />}
           {council && nearby && streets.length > 0 && (
             <>
@@ -195,7 +216,7 @@ function NoStreets({ council, nearby, trip, hasSites }: { council: Council; near
   return (
     <div className="notice">
       <p>None of the {count(nearby.total, "paid zone", "paid zones")} within a short walk fits this trip.</p>
-      <ReasonList nearby={nearby} />
+      <ReasonList zones={nearby.leftOut} />
       <MapsSearch trip={trip} />
     </div>
   );
@@ -213,25 +234,51 @@ const MapsSearch = ({ trip }: { trip: Trip }) => (
   </a>
 );
 
-const ReasonList = ({ nearby }: { nearby: Nearby }) => (
-  <ul>
-    {(Object.entries(nearby.leftOut) as [LeftOut, number][])
-      .sort((a, b) => b[1] - a[1])
-      .map(([why, n]) => (
-        <li key={why}>
-          {n} {WHY[why]}.
+/** Says why at once, where someone looks for a street that was there a moment ago. */
+const Gone = ({ streets }: { streets: LeftOutZone[] }) => (
+  <div className="notice">
+    <p>
+      <strong>{count(streets.length, "street you saw before is", "streets you saw before are")} no longer listed.</strong>
+    </p>
+    <ul>
+      {streets.slice(0, FIRST).map(({ zone, why, parked }) => (
+        <li key={zone.id}>
+          {streetOf(zone)}:{" "}
+          {why === "too-long"
+            ? `${sayLimit(zone.maxStayMinutes!)}, but you would park for ${sayMinutes(parked.minutes)} with the walk there and back.`
+            : `${lowerFirst(WHY[why])}.`}
         </li>
       ))}
-  </ul>
+      {streets.length > FIRST && <li>{streets.length - FIRST} more: see why below the list.</li>}
+    </ul>
+  </div>
 );
 
+/** With `names`, each zone stands for its street. */
+function ReasonList({ zones, names = false }: { zones: LeftOutZone[]; names?: boolean }) {
+  const groups = new Map<LeftOut, Zone[]>();
+  for (const { zone, why } of zones) groups.set(why, [...(groups.get(why) ?? []), zone]);
+  const nameOf = (zone: Zone, why: LeftOut) => (why === "too-long" ? `${zone.street} (${sayStay(zone.maxStayMinutes!)})` : zone.street);
+  return (
+    <ul>
+      {[...groups]
+        .sort((a, b) => b[1].length - a[1].length)
+        .map(([why, group]) => (
+          <li key={why}>
+            {WHY[why]}: {names ? group.map((zone) => nameOf(zone, why)).join(", ") : count(group.length, "zone", "zones")}.
+          </li>
+        ))}
+    </ul>
+  );
+}
+
 function Reasons({ nearby }: { nearby: Nearby }) {
-  const left = Object.values(nearby.leftOut).reduce((sum, n) => sum + n, 0);
-  if (left === 0) return null;
+  const missing = missingStreets(nearby);
+  if (missing.length === 0) return null;
   return (
     <details className="reasons">
-      <summary>Why {count(left, "other paid zone is", "other paid zones are")} not listed</summary>
-      <ReasonList nearby={nearby} />
+      <summary>Why {count(missing.length, "other street is", "other streets are")} not listed</summary>
+      <ReasonList zones={missing} names />
     </details>
   );
 }

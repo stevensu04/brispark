@@ -60,8 +60,8 @@ describe("the comparison", () => {
     expect(screen.getByText(/^Children under 5 travel free\./)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Change trip" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "People" }), "2 people");
-    await user.click(screen.getByRole("button", { name: "Compare" }));
-    expect(await screen.findByText("Fares there and back for 2 people")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Update" }));
+    expect(await screen.findByText(/so \$2\.00 there and back for 2 people\./)).toBeTruthy();
     expect(new URLSearchParams(window.location.hash.split("?")[1]).get("people")).toBe("2");
   });
 

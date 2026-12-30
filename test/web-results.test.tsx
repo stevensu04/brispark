@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { BRAND } from "../src/config/brand.ts";
-import { accessible, network, open, trip } from "./helpers/web.tsx";
+import { accessible, network, open, start, trip } from "./helpers/web.tsx";
 
 // jsdom has no WebGL. The map is checked in a real browser.
 vi.mock("../src/components/TripMap.tsx", () => ({
@@ -82,7 +82,75 @@ describe("results", () => {
   it("explains why nothing fits", async () => {
     open(trip({ date: "2027-01-13", arrive: 570, stay: 1200 }));
     expect(await screen.findByText(/None of the \d+ paid zones within a short walk fits this trip/)).toBeTruthy();
-    expect(screen.getAllByText(/ban parking for part|time limit shorter/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^(Parking banned for part|Time limit shorter).+: \d+ zones?\.$/).length).toBeGreaterThan(0);
+  });
+
+  it("names the other streets nearby, with the time limits that rule them out", async () => {
+    const { container } = open(trip());
+    const summary = await screen.findByText(/^Why \d+ other streets are not listed$/);
+    const listed = summary.parentElement!.textContent!;
+    expect(listed).toMatch(/Time limit shorter than your stay plus the walk there and back: [\w ]+ \(\d+ hours?\), /);
+    await userEvent.setup().click(screen.getByRole("button", { name: /Show all/ }));
+    for (const heading of container.querySelectorAll(".card h3")) expect(listed).not.toContain(`${heading.textContent!.split(",")[0]} (`);
+  });
+
+  describe("changing the trip", () => {
+    const change = async (user: ReturnType<typeof userEvent.setup>, box: string, option: string, button: string) => {
+      await user.click(screen.getByRole("button", { name: "Change trip" }));
+      await user.selectOptions(screen.getByRole("combobox", { name: box }), option);
+      await user.click(screen.getByRole("button", { name: button }));
+    };
+    const path = () => window.location.hash.split("?")[0];
+
+    it("stays on the parking page, and says why a street has gone", async () => {
+      const user = userEvent.setup();
+      const { container } = open(trip({ ...start(), stay: 180 }).replace("compare?", "compare/park?"));
+      const first = (await screen.findByText(/streets fit this trip/)) && container.querySelector("#street-1 h3")!.textContent!;
+      await change(user, "Stay for", "4 hours", "Update");
+      const notice = (await screen.findByText(/no longer listed\.$/)).closest("div")!;
+      expect(path()).toBe("#/compare/park");
+      expect(container.querySelector(".trip-head")!.textContent).toContain("(4 hours)");
+      expect(notice.textContent).toMatch(/^\d streets? you saw before (is|are) no longer listed\./);
+      expect(notice.textContent).toContain(`${first}: 4-hour limit, but you would park for 4 h `);
+      expect([...container.querySelectorAll(".card h3")].map((heading) => heading.textContent)).not.toContain(first);
+      await accessible(container);
+      // Going back to the shorter stay loses nothing, so there is nothing to explain.
+      await change(user, "Stay for", "3 hours", "Update");
+      await screen.findByText(/streets fit this trip/);
+      expect(container.querySelector("#street-1 h3")!.textContent).toBe(first);
+      expect(screen.queryByText(/no longer listed/)).toBeNull();
+    });
+
+    it("closes the form when nothing was changed", async () => {
+      const user = userEvent.setup();
+      open(trip(start()).replace("compare?", "compare/park?"));
+      await user.click(screen.getByRole("button", { name: "Change trip" }));
+      await user.click(screen.getByRole("button", { name: "Update" }));
+      expect(screen.queryByRole("form", { name: "Your trip" })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change trip" }));
+      expect(path()).toBe("#/compare/park");
+    });
+
+    it("says nothing about streets near another place", async () => {
+      open(trip(start()).replace("compare?", "compare/park?"));
+      await screen.findByText(/streets fit this trip/);
+      window.location.hash = trip({ to: [-27.4569, 153.0337], stay: 240 });
+      expect(await screen.findByText(/\(4 hours\)/)).toBeTruthy();
+      await screen.findByText(/streets fit this trip/);
+      expect(screen.queryByText(/no longer listed/)).toBeNull();
+    });
+
+    it("leads to the comparison once there is a starting point", async () => {
+      network.places = [{ type: "PLACE", name: "Kallangur", lat: -27.25, lon: 152.99, areas: [{ name: "City of Moreton Bay", adminLevel: 6 }] }];
+      const user = userEvent.setup();
+      open(trip({ to: start().to }));
+      await user.click(screen.getByRole("button", { name: "Change trip" }));
+      await user.type(screen.getByRole("combobox", { name: "From" }), "kallangur");
+      await user.click(await screen.findByRole("option", { name: /Kallangur/ }));
+      await user.click(screen.getByRole("button", { name: "Compare" }));
+      expect(await screen.findByRole("heading", { name: "Getting to South Bank" })).toBeTruthy();
+      expect(path()).toBe("#/compare");
+    });
   });
 
   it("offers another try when the data cannot be loaded", async () => {

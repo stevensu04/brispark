@@ -9,7 +9,7 @@ import { About } from "./views/About.tsx";
 import { Compare } from "./views/Compare.tsx";
 import { RideDetails, TransitDetails } from "./views/Details.tsx";
 import { Home } from "./views/Home.tsx";
-import { Results } from "./views/Results.tsx";
+import { Results, type Seen } from "./views/Results.tsx";
 
 type Page = "home" | "about" | "broken" | "compare" | Option;
 
@@ -34,6 +34,7 @@ export function App() {
   const [theme, toggleTheme] = useTheme();
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
+  const seen = useRef<Seen | null>(null);
 
   // Links are remembered by the page as one object, so its requests run once for each trip.
   const trip = useMemo(() => readTrip(query), [query]);
@@ -74,7 +75,7 @@ export function App() {
         {page === "about" ? (
           <About />
         ) : page === "park" ? (
-          <Results key={query} trip={trip!} theme={theme} />
+          <Results key={query} trip={trip!} theme={theme} seen={seen} />
         ) : page === "compare" ? (
           <Compare key={query} trip={trip as TripFrom} theme={theme} />
         ) : page === "ride" ? (

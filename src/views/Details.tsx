@@ -193,7 +193,7 @@ const Problem = ({ load, retry }: { load: Load<unknown>; retry: () => void }) =>
 
 export function TransitDetails({ trip }: { trip: TripFrom }) {
   return (
-    <TripPage trip={trip} title={`Public transport to ${trip.name}`} back>
+    <TripPage trip={trip} title={`Public transport to ${trip.name}`} option="transit">
       <Transit trip={trip} />
     </TripPage>
   );
@@ -227,7 +227,7 @@ const Source = () => (
 
 export function RideDetails({ trip, theme }: { trip: TripFrom; theme: Theme }) {
   return (
-    <TripPage trip={trip} title={`Park & ride to ${trip.name}`} back>
+    <TripPage trip={trip} title={`Park & ride to ${trip.name}`} option="ride">
       <ParkAndRide trip={trip} theme={theme} />
     </TripPage>
   );

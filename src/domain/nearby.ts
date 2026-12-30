@@ -26,13 +26,20 @@ export interface Suggestion extends MaybeFree {
 
 export type LeftOut = Exclude<ParkingCheck["status"], "ok" | "not-charging"> | "no-price";
 
+/** A zone within walking distance that does not suit the trip. */
+export interface LeftOutZone {
+  zone: Zone;
+  why: LeftOut;
+  parked: Parked;
+}
+
 export interface Nearby {
   /** Zones within walking distance, whether or not they fit. */
   total: number;
   suggestions: Suggestion[];
   /** One zone for each street, closest first. */
   maybeFree: MaybeFree[];
-  leftOut: Partial<Record<LeftOut, number>>;
+  leftOut: LeftOutZone[];
 }
 
 /** `arrive` and `stay` are at the destination. Each zone is checked for the time the car would be in it. */
@@ -46,8 +53,7 @@ export function findNearby(
   arrive: number,
   stay: number,
 ): Nearby {
-  const result: Nearby = { total: 0, suggestions: [], maybeFree: [], leftOut: {} };
-  const leave = (why: LeftOut) => (result.leftOut[why] = (result.leftOut[why] ?? 0) + 1);
+  const result: Nearby = { total: 0, suggestions: [], maybeFree: [], leftOut: [] };
   for (const zone of zones) {
     const [nearest] = zone.points
       .map((point) => ({ point, metres: walkMetres(river, to, point) ?? Infinity }))
@@ -62,12 +68,12 @@ export function findNearby(
       continue;
     }
     if (check.status !== "ok") {
-      leave(check.status);
+      result.leftOut.push({ zone, why: check.status, parked });
       continue;
     }
     const cost = parkingCost(zone, date, parked.from, parked.minutes);
     if (!cost) {
-      leave("no-price");
+      result.leftOut.push({ zone, why: "no-price", parked });
       continue;
     }
     result.suggestions.push({ zone, ...nearest, walk, parked, ease: easeOf(check.level), cost });
@@ -76,13 +82,25 @@ export function findNearby(
   return result;
 }
 
+export const streetOf = (zone: Zone): string => `${zone.street}, ${zone.suburb}`;
+
 /** Keeps the first zone of each street, so three results are three real choices. */
-function onePerStreet<T extends MaybeFree>(sorted: readonly T[]): T[] {
+function onePerStreet<T extends { zone: Zone }>(sorted: readonly T[]): T[] {
   const streets = new Set<string>();
-  return sorted.filter(({ zone }) => {
-    const street = `${zone.street}, ${zone.suburb}`;
-    return !streets.has(street) && streets.add(street);
-  });
+  return sorted.filter(({ zone }) => !streets.has(streetOf(zone)) && streets.add(streetOf(zone)));
+}
+
+/** The streets where no zone fits, each by the zone with its longest time limit. */
+export function missingStreets({ suggestions, maybeFree, leftOut }: Nearby): LeftOutZone[] {
+  const listed = new Set([...suggestions, ...maybeFree].map(({ zone }) => streetOf(zone)));
+  const limit = ({ why, zone }: LeftOutZone) => (why === "too-long" ? zone.maxStayMinutes! : 0);
+  return onePerStreet(leftOut.filter(({ zone }) => !listed.has(streetOf(zone))).sort((a, b) => limit(b) - limit(a)));
+}
+
+/** What became of the zones someone was shown for an earlier trip, where their street has gone from the list. */
+export function noLongerListed(seen: readonly Zone[], nearby: Nearby): LeftOutZone[] {
+  const missing = new Set(missingStreets(nearby).map(({ zone }) => streetOf(zone)));
+  return seen.flatMap(({ id }) => nearby.leftOut.find(({ zone }) => zone.id === id && missing.has(streetOf(zone))) ?? []);
 }
 
 export type Order = "easiest" | "cheapest" | "closest";

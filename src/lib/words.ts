@@ -64,7 +64,7 @@ export function sayRoute(journey: Journey): string {
   return text[0]!.toUpperCase() + text.slice(1);
 }
 
-const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
+export const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
 
 /** "then train, bus 220" */
 export const sayThen = (ride: Ride): string => `then ${lowerFirst(sayRoute(ride.journey))}`;

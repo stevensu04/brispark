@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CHECKED_SITES, checkedNear, mayBeOutOfDate, siteWalk } from "../src/domain/checked.ts";
-import { findNearby, rank, type Suggestion } from "../src/domain/nearby.ts";
+import { findNearby, missingStreets, noLongerListed, rank, type Nearby, type Suggestion } from "../src/domain/nearby.ts";
 import { parkedFor } from "../src/domain/parking.ts";
 import type { ForecastDay, Zone } from "../src/domain/types.ts";
 import type { River } from "../src/domain/walk.ts";
@@ -20,6 +20,7 @@ const find = (zones: Zone[], digits: string, date = WED) => {
   return findNearby(DRY, zones, zones.map((z) => z.id), day, [-27, 153], date, at(9.5), 180);
 };
 const ids = (list: Suggestion[]) => list.map((s) => s.zone.id);
+const whys = ({ leftOut }: Nearby) => Object.fromEntries(leftOut.map(({ zone, why }) => [zone.id, why]));
 
 describe("findNearby", () => {
   it("looks 800 metres around the destination, and measures from the nearest meter", () => {
@@ -30,7 +31,7 @@ describe("findNearby", () => {
     expect(result.total).toBe(2);
   });
 
-  it("counts why each zone was left out", () => {
+  it("says why each zone was left out", () => {
     const result = find(
       [
         zone("a", 10),
@@ -42,7 +43,7 @@ describe("findNearby", () => {
       "111-1",
     );
     expect(ids(result.suggestions)).toEqual(["a"]);
-    expect(result.leftOut).toEqual({ "too-long": 1, banned: 1, "no-forecast": 1, unusable: 1 });
+    expect(whys(result)).toEqual({ b: "too-long", c: "banned", d: "no-forecast", e: "unusable" });
   });
 
   it("keeps the streets that do not charge during the stay apart, closest first, once each", () => {
@@ -50,11 +51,26 @@ describe("findNearby", () => {
     const result = find([off("a", 300, "Far St"), off("b", 100, "Near St"), off("c", 200, "Near St"), zone("d", 50)], "1111");
     expect(result.maybeFree.map((item) => item.zone.id)).toEqual(["b", "a"]);
     expect(ids(result.suggestions)).toEqual(["d"]);
-    expect(result).toMatchObject({ total: 4, leftOut: {} });
+    expect(result).toMatchObject({ total: 4, leftOut: [] });
   });
 
   it("suggests nothing on a public holiday", () => {
-    expect(find([zone("a", 10)], "1", "2027-01-26")).toMatchObject({ suggestions: [], maybeFree: [], leftOut: { "public-holiday": 1 } });
+    const result = find([zone("a", 10)], "1", "2027-01-26");
+    expect(result).toMatchObject({ suggestions: [], maybeFree: [] });
+    expect(whys(result)).toEqual({ a: "public-holiday" });
+  });
+});
+
+describe("streets that are not listed", () => {
+  const short = (id: string, metres: number, street: string, hours: number) => zone(id, metres, { street, maxStayMinutes: hours * 60 });
+  const zones = [short("a", 10, "Dock St", 1), short("b", 20, "Dock St", 2), short("c", 30, "Peel St", 2), short("d", 40, "Peel St", 4)];
+
+  it("names each once, with its longest limit, and not if part of it fits", () => {
+    expect(missingStreets(find(zones, "1111")).map(({ zone }) => zone.id)).toEqual(["b"]);
+  });
+  it("explains the ones shown before, but not one with another zone that fits", () => {
+    const seen = [zones[2]!, zones[0]!, zone("elsewhere", 5)];
+    expect(noLongerListed(seen, find(zones, "1111"))).toMatchObject([{ zone: { id: "a" }, why: "too-long", parked: { minutes: 182 } }]);
   });
 });
 
@@ -69,13 +85,13 @@ describe("the walk there and back", () => {
   });
 
   it("rules out a 3-hour space for 3 hours away from the car", () => {
-    expect(find([zone("a", far, { maxStayMinutes: 180 })], "1").leftOut).toEqual({ "too-long": 1 });
+    expect(find([zone("a", far, { maxStayMinutes: 180 })], "1").leftOut).toMatchObject([{ why: "too-long", parked: { minutes: 202 } }]);
   });
 
   it("rules out a ban that starts, or has not ended, during a walk", () => {
     const ban = (text: string) => find([zone("a", far, { restrictions: parseRestrictions(text) })], "1");
-    expect(ban("CLEARWAY 12:30PM-2PM MON-FRI TOWAWAY").leftOut).toEqual({ banned: 1 });
-    expect(ban("CLEARWAY 7AM-9:30AM MON-FRI TOWAWAY").leftOut).toEqual({ banned: 1 });
+    expect(whys(ban("CLEARWAY 12:30PM-2PM MON-FRI TOWAWAY"))).toEqual({ a: "banned" });
+    expect(whys(ban("CLEARWAY 7AM-9:30AM MON-FRI TOWAWAY"))).toEqual({ a: "banned" });
     expect(ban("CLEARWAY 7AM-9AM MON-FRI TOWAWAY").suggestions).toHaveLength(1);
   });
 

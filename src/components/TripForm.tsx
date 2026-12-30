@@ -3,12 +3,20 @@ import { useState, type FormEvent } from "react";
 import { inSouthEastQueensland, type Point } from "../domain/geo.ts";
 import type { Place } from "../domain/places.ts";
 import { brisbaneNow, fromClock, sayPeople, sayStay, toClock } from "../lib/time.ts";
-import { MOST_PEOPLE, roughly, tripLink, type Trip } from "../lib/trip.ts";
+import { MOST_PEOPLE, roughly, tripLink, type Option, type Trip } from "../lib/trip.ts";
 import { PlaceSearch } from "./PlaceSearch.tsx";
 
 const STAYS = [15, 30, 60, 90, 120, 180, 240, 300, 360, 480, 600];
 
-export function TripForm({ trip }: { trip?: Trip }) {
+interface Props {
+  trip?: Trip;
+  /** The details page to show the changed trip on. Otherwise the options are compared. */
+  stayOn?: Option;
+  /** The form has been used. The page may stay the same, if nothing was changed. */
+  onDone?: () => void;
+}
+
+export function TripForm({ trip, stayOn, onDone }: Props) {
   const now = brisbaneNow();
   // Late enough that public transport can still get there.
   const soon = Math.min(Math.ceil((now.minutes + 90) / 15) * 15, 1425);
@@ -55,7 +63,8 @@ export function TripForm({ trip }: { trip?: Trip }) {
     setErrors(found);
     if (place && arrive !== null && !found.when && !found.from) {
       const start = from ? { from: { name: from.name, point: from.point } } : {};
-      window.location.hash = tripLink({ name: place.name, to: place.point, date, arrive, stay, people, ...start });
+      window.location.hash = tripLink({ name: place.name, to: place.point, date, arrive, stay, people, ...start }, stayOn);
+      onDone?.();
     }
   };
 
@@ -106,7 +115,7 @@ export function TripForm({ trip }: { trip?: Trip }) {
         </p>
       </div>
       <button type="submit" className="primary">
-        Compare
+        {stayOn ? "Update" : "Compare"}
       </button>
     </form>
   );
