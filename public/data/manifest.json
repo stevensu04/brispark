@@ -1,6 +1,6 @@
 {
   "forecast": {
-    "from": "2026-12-31",
+    "from": "2027-01-01",
     "to": "2027-03-31",
     "hours": [
       7,
@@ -298,7 +298,6 @@
       "4000507",
       "4000508",
       "4000509",
-      "4000510",
       "4000511",
       "4000512",
       "4000513",
@@ -662,16 +661,16 @@
     "total": 150,
     "source": {
       "url": "https://www.openstreetmap.org/copyright",
-      "fetched": "2026-12-31",
+      "fetched": "2027-01-01",
       "licence": "ODbL 1.0"
     }
   },
-  "built": "2026-12-31",
+  "built": "2027-01-01",
   "brispulse": {
-    "routes": 562,
+    "routes": 554,
     "source": {
       "url": "https://brispulse.onrender.com/",
-      "fetched": "2026-12-31"
+      "fetched": "2027-01-01"
     }
   }
 }
