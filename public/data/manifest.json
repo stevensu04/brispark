@@ -1,6 +1,6 @@
 {
   "forecast": {
-    "from": "2026-12-30",
+    "from": "2026-12-31",
     "to": "2027-03-31",
     "hours": [
       7,
@@ -662,16 +662,16 @@
     "total": 150,
     "source": {
       "url": "https://www.openstreetmap.org/copyright",
-      "fetched": "2026-12-30",
+      "fetched": "2026-12-31",
       "licence": "ODbL 1.0"
     }
   },
-  "built": "2026-12-30",
+  "built": "2026-12-31",
   "brispulse": {
     "routes": 562,
     "source": {
       "url": "https://brispulse.onrender.com/",
-      "fetched": "2026-12-30"
+      "fetched": "2026-12-31"
     }
   }
 }
