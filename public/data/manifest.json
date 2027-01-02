@@ -661,16 +661,16 @@
     "total": 150,
     "source": {
       "url": "https://www.openstreetmap.org/copyright",
-      "fetched": "2027-01-01",
+      "fetched": "2027-01-02",
       "licence": "ODbL 1.0"
     }
   },
-  "built": "2027-01-01",
+  "built": "2027-01-02",
   "brispulse": {
     "routes": 554,
     "source": {
       "url": "https://brispulse.onrender.com/",
-      "fetched": "2027-01-01"
+      "fetched": "2027-01-02"
     }
   }
 }
